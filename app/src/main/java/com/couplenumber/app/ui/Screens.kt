@@ -38,6 +38,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.couplenumber.app.R
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -67,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.couplenumber.app.BuildConfig
 import com.couplenumber.app.DeepLink
+import com.couplenumber.app.model.Gender
 import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.Role
@@ -113,6 +117,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
+                    GenderMark(Gender.fromCode(state.genderInput), Modifier.padding(start = 2.dp))
                 }
             }
             Surface(
@@ -123,7 +128,12 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                     .clickable { showSettings = true },
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Text("⚙️", fontSize = 24.sp)
+                    Icon(
+                        painter = painterResource(R.drawable.ic_settings),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp),
+                    )
                 }
             }
         }
@@ -302,7 +312,8 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
     }
 }
 
-/** Picture + name. Pressing "Done" remembers the profile; it can be reopened from the top bar. */
+/** Picture + name + gender. Pressing "Done" remembers the profile; it can be reopened from the top bar. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileDialog(state: UiState, vm: GameViewModel, onDone: () -> Unit) {
     val s = LocalStrings.current
@@ -353,6 +364,31 @@ private fun ProfileDialog(state: UiState, vm: GameViewModel, onDone: () -> Unit)
                             selected = state.nameInput == n,
                             onClick = { vm.onNameChange(n) },
                             label = { Text(n) },
+                        )
+                    }
+                }
+                Text(s.genderTitle, style = MaterialTheme.typography.bodyMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    listOf(
+                        Gender.MALE to s.genderMale,
+                        Gender.FEMALE to s.genderFemale,
+                        Gender.OTHER to s.genderOther,
+                    ).forEach { (g, label) ->
+                        FilterChip(
+                            selected = state.genderInput == g.code,
+                            onClick = { vm.onGenderChange(g.code) },
+                            leadingIcon = {
+                                androidx.compose.material3.Icon(
+                                    painter = painterResource(genderIconRes(g)),
+                                    contentDescription = null,
+                                    tint = genderColor(g),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            label = { Text(label) },
                         )
                     }
                 }
@@ -839,6 +875,7 @@ fun PlayersHeader(room: Room, me: Role, modifier: Modifier = Modifier) {
             PlayerChip(
                 name = room.nameOf(r),
                 avatar = room.avatarOf(r),
+                gender = room.genderOf(r),
                 wins = room.winsOf(r),
                 isYou = r == me,
                 active = room.turn == r,
@@ -853,6 +890,7 @@ fun PlayersHeader(room: Room, me: Role, modifier: Modifier = Modifier) {
 private fun PlayerChip(
     name: String,
     avatar: Int,
+    gender: Gender,
     wins: Int,
     isYou: Boolean,
     active: Boolean,
@@ -884,13 +922,17 @@ private fun PlayerChip(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    GenderMark(gender, Modifier.padding(start = 4.dp))
+                }
                 Text(
                     if (offline) s.partnerOffline
                     else (if (isYou) s.youLabel else s.partnerLabel) + "  🏆 $wins",

@@ -288,3 +288,32 @@ fun AvatarPickerDialog(selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> 
         confirmButton = { TextButton(onClick = onDismiss) { Text(s.done) } },
     )
 }
+
+/** Icon for a gender (Material Symbols style). */
+fun genderIconRes(gender: com.couplenumber.app.model.Gender): Int = when (gender) {
+    com.couplenumber.app.model.Gender.MALE -> com.couplenumber.app.R.drawable.ic_gender_male
+    com.couplenumber.app.model.Gender.FEMALE -> com.couplenumber.app.R.drawable.ic_gender_female
+    else -> com.couplenumber.app.R.drawable.ic_gender_other
+}
+
+fun genderColor(gender: com.couplenumber.app.model.Gender): Color = when (gender) {
+    com.couplenumber.app.model.Gender.MALE -> Color(0xFF4DABF7)
+    com.couplenumber.app.model.Gender.FEMALE -> Color(0xFFFF6B9D)
+    else -> Color(0xFFB197FC)
+}
+
+/** Small coloured gender icon (nothing when no gender is chosen). */
+@Composable
+fun GenderMark(
+    gender: com.couplenumber.app.model.Gender,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 20.dp,
+) {
+    if (gender == com.couplenumber.app.model.Gender.NONE) return
+    androidx.compose.material3.Icon(
+        painter = androidx.compose.ui.res.painterResource(genderIconRes(gender)),
+        contentDescription = null,
+        tint = genderColor(gender),
+        modifier = modifier.size(size),
+    )
+}
