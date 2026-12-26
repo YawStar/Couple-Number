@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join Couple Number</title>
+  <style>
+    :root { --pink:#d6336c; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:#fff7fa;
+           color:#28161c; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
+    .card { background:#fff; border-radius:20px; padding:28px 22px; max-width:380px; width:100%;
+            text-align:center; box-shadow:0 4px 24px rgba(214,51,108,.15); }
+    .heart { font-size:56px; line-height:1; }
+    h1 { margin:.3em 0 .1em; color:var(--pink); font-size:1.6rem; }
+    .label { margin:1.2em 0 .2em; font-size:.75rem; letter-spacing:.12em; color:#52434a; }
+    .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:2.4rem; font-weight:700;
+            letter-spacing:.25em; padding:.3em .1em .3em .35em; background:#ffdee9; border-radius:14px; }
+    .btn { display:block; width:100%; margin-top:14px; padding:14px; border-radius:14px; border:0;
+           font-size:1rem; font-weight:600; text-decoration:none; cursor:pointer;
+           background:var(--pink); color:#fff; }
+    .btn.secondary { background:#fff; color:var(--pink); border:2px solid var(--pink); }
+    .hint { margin-top:18px; font-size:.85rem; color:#52434a; line-height:1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="heart">💕</div>
+    <h1>Couple Number</h1>
+    <p>Your partner invited you to play!</p>
+
+    <div class="label">ROOM CODE</div>
+    <div class="code" id="code">······</div>
+
+    <a class="btn" id="open" href="#">Open Couple Number</a>
+    <button class="btn secondary" id="copy" type="button">Copy room code</button>
+
+    <p class="hint">
+      If the app doesn't open: install Couple Number, open it, and type the room code above.
+    </p>
+    <p class="hint">
+      အက်ပ်မပွင့်ရင် Couple Number ကို install လုပ်ပြီး အက်ပ်ကိုဖွင့်ကာ အပေါ်က အခန်းကုဒ်ကို ရိုက်ထည့်ပါ။
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      var m = location.pathname.match(/\/join\/([A-Za-z0-9]{4,12})/);
+      var code = m ? m[1].toUpperCase() : "";
+      document.getElementById("code").textContent = code || "------";
+
+      var isAndroid = /android/i.test(navigator.userAgent);
+      var customLink = "couplenumber://join/" + code;
+      var intentLink = "intent://join/" + code +
+        "#Intent;scheme=couplenumber;package=com.couplenumber.app;end";
+
+      var open = document.getElementById("open");
+      open.href = isAndroid ? intentLink : customLink;
+
+      // Try to open the app automatically on Android.
+      if (isAndroid && code) {
+        setTimeout(function () { location.href = intentLink; }, 400);
+      }
+
+      var copy = document.getElementById("copy");
+      copy.addEventListener("click", function () {
+        if (!code) return;
+        var done = function () { copy.textContent = "Copied ✓"; };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(done, done);
+        } else {
+          var t = document.createElement("textarea");
+          t.value = code; document.body.appendChild(t); t.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(t); done();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

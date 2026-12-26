@@ -72,3 +72,40 @@ App ထဲကို Unicode မြန်မာ font ထည့်ထားရင�
 1. <https://fonts.google.com/noto/specimen/Noto+Sans+Myanmar> မှာ **Noto Sans Myanmar** ကို download လုပ်ပါ။
 2. `.ttf` file တစ်ခုကို `noto_sans_myanmar.ttf` လို့ နာမည်ပေးပြီး `app/src/main/res/font/` folder (မရှိရင် ဖန်တီးပါ) ထဲ ထည့်ပါ။
 3. Rebuild လုပ်ပါ။ Font ရှိရင် အလိုအလျောက် သုံးပါတယ်၊ မရှိရင်လည်း app က ပုံမှန်အတိုင်း အလုပ်လုပ်ပါတယ်။
+
+## https invite link (Telegram / Viber မှာ နှိပ်လို့ရတဲ့ link)
+
+`couplenumber://` link ကို chat app တချို့က နှိပ်လို့မရပါဘူး။ `https://` link ကတော့ ဘယ် app မှာမဆို နှိပ်လို့ရပါတယ်။ ဒါကို Firebase Hosting (အခမဲ့) နဲ့ လုပ်ပါတယ်။
+Link ပုံစံ: `https://<project-id>.web.app/join/ABC234`
+- ချစ်သူဖုန်းမှာ app ရှိရင် link နှိပ်တာနဲ့ app ပွင့်ပြီး room code ထည့်ပေးမယ်။
+- app မရှိသေးရင်/မပွင့်ရင် room code ပြတဲ့ page ပေါ်ပြီး **Open Couple Number** ခလုတ်နဲ့ **Copy room code** ခလုတ်ပါမယ်။
+
+### တစ်ခါပဲ လုပ်ရမယ့် အဆင့်တွေ
+1. **Node.js (LTS)** ကို <https://nodejs.org> မှာ install လုပ်ပါ။
+2. Windows **Command Prompt** ကို ဖွင့်ပြီး project folder (`CoupleNumber`) ထဲ `cd` လုပ်ပါ။ ပြီးရင် ဒီ command တွေကို တစ်ကြောင်းချင်း run ပါ။
+   ```
+   npm install -g firebase-tools
+   firebase login
+   firebase use --add
+   ```
+   (`firebase use --add` မှာ ကိုယ့် Firebase project ကို ရွေးပြီး alias အဖြစ် `default` လို့ ရိုက်ပါ။)
+3. **App ရဲ့ SHA-256 fingerprint** ကို ယူပါ။ Command Prompt မှာ
+   ```
+   keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
+   ```
+   `keytool` မတွေ့ဘူးဆိုရင် `"C:\Program Files\Android\Android Studio\jbr\bin\keytool"` လို့ အပြည့်အစုံ ရိုက်ပါ။ ထွက်လာတဲ့ `SHA256:` နောက်က `AA:BB:CC:...` စာကြောင်းကို copy လုပ်ပါ။
+4. `hosting/.well-known/assetlinks.json` ကို ဖွင့်ပြီး `REPLACE_WITH_YOUR_SHA256_FINGERPRINT` နေရာမှာ အဲဒီ fingerprint ကို အစားထိုးပါ။
+5. Website ကို တင်ပါ။
+   ```
+   firebase deploy --only hosting
+   ```
+   ပြီးရင် `Hosting URL: https://xxxx.web.app` လို့ ပေါ်ပါလိမ့်မယ်။ အဲဒီ `xxxx.web.app` ကို မှတ်ထားပါ။
+6. `gradle.properties` ထဲက `inviteHost=not-set.invalid` ကို `inviteHost=xxxx.web.app` လို့ ပြောင်းပါ။ Gradle Sync လုပ်ပြီး app ကို ပြန် build လုပ်ကာ **နှစ်ယောက်စလုံးရဲ့ ဖုန်းမှာ** ပြန် install လုပ်ပါ။
+
+> **အရေးကြီး**: Debug key က ကွန်ပျူတာတစ်လုံးချင်းစီမှာ ကွဲပါတယ်။ ချစ်သူကို ပို့မယ့် APK ကို ကိုယ့်ကွန်ပျူတာမှာပဲ build လုပ်ပြီး **အဲဒီ APK ကိုပဲ** နှစ်ယောက်စလုံး install လုပ်ပါ။ တခြား key နဲ့ build လုပ်ရင် ၎င်းရဲ့ fingerprint ကိုလည်း `assetlinks.json` ထဲ ကော်မာခံပြီး ထပ်ထည့်ပြီး `firebase deploy --only hosting` ပြန်လုပ်ပါ။
+
+### စစ်ကြည့်ရန်
+- Browser မှာ `https://xxxx.web.app/.well-known/assetlinks.json` ကိုဖွင့်ရင် ကိုယ့် fingerprint ပေါ်ရမယ်။
+- Telegram ထဲ `https://xxxx.web.app/join/ABC234` ကို ကိုယ့်ကိုယ်ကိုယ် ပို့ပြီး နှိပ်ကြည့်ပါ။
+- Link က app အစား browser ကို ပွင့်နေရင်: **Settings → Apps → Couple Number → Open by default (Open supported links)** မှာ ဖွင့်ပေးပါ။ (Xiaomi: Settings → Apps → Manage apps → Couple Number → Open by default)။ ဒီအခါမှာလည်း page ပေါ်က **Open Couple Number** ခလုတ်နဲ့ app ကို ဖွင့်လို့ရပါတယ်။
+- `inviteHost` မသတ်မှတ်သေးရင် app က အရင်ကအတိုင်း `couplenumber://` link ကို ပို့ပါမယ်။

@@ -59,14 +59,24 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Invite links look like: couplenumber://join/ABC123 */
+/**
+ * Invite links:
+ *  - https://<inviteHost>/join/ABC123   (clickable everywhere; needs Firebase Hosting, see README)
+ *  - couplenumber://join/ABC123         (works only where the chat app makes it tappable)
+ */
 object DeepLink {
     private const val SCHEME = "couplenumber"
 
-    fun build(code: String): String = "$SCHEME://join/$code"
+    /** True once `inviteHost` in gradle.properties points to your Hosting domain. */
+    private fun httpsReady(): Boolean = !BuildConfig.INVITE_HOST.endsWith(".invalid")
+
+    fun build(code: String): String =
+        if (httpsReady()) "https://${BuildConfig.INVITE_HOST}/join/$code" else "$SCHEME://join/$code"
 
     fun parseCode(uri: Uri): String? {
-        if (uri.scheme != SCHEME) return null
+        val accepted = uri.scheme == SCHEME ||
+            (uri.scheme == "https" && uri.host.equals(BuildConfig.INVITE_HOST, ignoreCase = true))
+        if (!accepted) return null
         val segment = uri.lastPathSegment ?: return null
         return RoomCodes.normalize(segment).takeIf { it.length == RoomCodes.LENGTH }
     }
