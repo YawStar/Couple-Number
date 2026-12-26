@@ -351,6 +351,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         observeJob = viewModelScope.launch {
+            // Let the partner see when this phone is online/offline.
+            launch { runCatching { repo.trackPresence(session.code, session.role).collect { } } }
             try {
                 repo.observeRoom(session.code).collect { room ->
                     if (room == null) {

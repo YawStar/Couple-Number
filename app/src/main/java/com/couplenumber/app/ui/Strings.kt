@@ -39,6 +39,7 @@ interface Strings {
     val vibrationLabel: String
     val soundHint: String
     val randomNumber: String
+    val partnerOffline: String
 
     // ---- Lobby / invite
     val roomReady: String
@@ -158,6 +159,7 @@ object EnglishStrings : Strings {
     override val cancel = "Cancel"
     override val settingsTitle = "Sound & vibration"
     override val randomNumber = "Random number"
+    override val partnerOffline = "Offline - reconnecting…"
     override val soundLabel = "Sound"
     override val vibrationLabel = "Vibration"
     override val soundHint = "Sounds are muted when the phone is on silent or vibrate."
@@ -280,6 +282,7 @@ object BurmeseStrings : Strings {
     override val cancel = "မလုပ်တော့ပါ"
     override val settingsTitle = "အသံနှင့် တုန်ခါမှု"
     override val randomNumber = "ကျပန်းနံပါတ်"
+    override val partnerOffline = "လိုင်းပြတ်နေသည်…"
     override val soundLabel = "အသံ"
     override val vibrationLabel = "တုန်ခါမှု"
     override val soundHint = "ဖုန်းကို silent (သို့) တုန်ခါမုဒ်ထားရင် အသံမမြည်ပါဘူး။"

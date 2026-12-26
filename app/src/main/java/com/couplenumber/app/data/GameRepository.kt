@@ -294,6 +294,32 @@ class GameRepository {
         ).await()
     }
 
+    // ---------------------------------------------------------------- presence
+
+    /**
+     * Marks this phone online while connected. The server flips it to false by itself
+     * when the connection drops. Runs until cancelled (then the server-side hook is removed).
+     */
+    fun trackPresence(code: String, role: Role): Flow<Unit> = callbackFlow {
+        val mine = roomRef(code).child("presence").child(role.key)
+        val connRef = db.getReference(".info/connected")
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (snapshot.getValue(Boolean::class.java) == true) {
+                    mine.onDisconnect().setValue(false)
+                    mine.setValue(true)
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        connRef.addValueEventListener(listener)
+        awaitClose {
+            connRef.removeEventListener(listener)
+            mine.onDisconnect().cancel()
+        }
+    }
+
     // ---------------------------------------------------------------- leaving
 
     suspend fun markLeft(code: String, role: Role) {
@@ -354,5 +380,7 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         guestLeft = child("left").child("guest").value == true,
         guesses = guesses,
         chat = chat,
+        hostOnline = child("presence").child("host").value != false,
+        guestOnline = child("presence").child("guest").value != false,
     )
 }

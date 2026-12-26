@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
@@ -705,6 +708,7 @@ fun PlayersHeader(room: Room, me: Role, modifier: Modifier = Modifier) {
                 wins = room.winsOf(r),
                 isYou = r == me,
                 active = room.turn == r,
+                offline = r != me && room.isOffline(r),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -718,6 +722,7 @@ private fun PlayerChip(
     wins: Int,
     isYou: Boolean,
     active: Boolean,
+    offline: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
@@ -732,7 +737,18 @@ private fun PlayerChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            AvatarImage(avatar, 42.dp)
+            Box(contentAlignment = Alignment.BottomEnd) {
+                AvatarImage(avatar, 42.dp, Modifier.alpha(if (offline) 0.4f else 1f))
+                if (offline) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFFD43B)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("🕒", fontSize = 13.sp) }
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     name,
@@ -742,7 +758,8 @@ private fun PlayerChip(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    (if (isYou) s.youLabel else s.partnerLabel) + "  🏆 $wins",
+                    if (offline) s.partnerOffline
+                    else (if (isYou) s.youLabel else s.partnerLabel) + "  🏆 $wins",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

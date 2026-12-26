@@ -65,7 +65,14 @@ data class Room(
     val guestLeft: Boolean,
     val guesses: List<Guess>,
     val chat: List<ChatMessage>,
+    /** Live connection state of each phone (false = lost connection). */
+    val hostOnline: Boolean = true,
+    val guestOnline: Boolean = true,
 ) {
+    /** True if this player's phone lost its connection (and they haven't left on purpose). */
+    fun isOffline(role: Role): Boolean =
+        if (role == Role.HOST) !hostOnline && !hostLeft else !guestOnline && !guestLeft
+
     fun nameOf(role: Role): String =
         if (role == Role.HOST) hostName else (guestName ?: "Partner")
 
