@@ -1,6 +1,11 @@
 package com.couplenumber.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -42,9 +47,28 @@ class MainActivity : ComponentActivity() {
 
         if (savedInstanceState == null) handleInviteIntent(intent)
 
+        // Android 13+: ask once so alerts can show while the app is in the background.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                .launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
         setContent {
             AppRoot(viewModel)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (FirebaseApp.getApps(this).isNotEmpty()) viewModel.setForeground(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (FirebaseApp.getApps(this).isNotEmpty()) viewModel.setForeground(false)
     }
 
     override fun onNewIntent(intent: Intent) {

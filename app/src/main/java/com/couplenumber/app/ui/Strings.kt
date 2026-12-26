@@ -102,6 +102,13 @@ interface Strings {
     val sayHi: String
     val messageHint: String
     val holdToTalk: String
+    fun notifYourTurn(partner: String): String
+    fun notifJoined(partner: String): String
+    val notifStart: String
+    val notifWin: String
+    val notifLose: String
+    fun notifMessage(partner: String): String
+    fun notifVoice(partner: String): String
     val recordingNow: String
     val micDenied: String
     val voiceTooShort: String
@@ -233,6 +240,13 @@ object EnglishStrings : Strings {
     override val sayHi = "Say hi! 💕"
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
+    override fun notifYourTurn(partner: String) = "$partner played. It's your turn! 💕"
+    override fun notifJoined(partner: String) = "$partner joined the room."
+    override val notifStart = "The game has started!"
+    override val notifWin = "You won! 🎉"
+    override val notifLose = "Game over - your partner won."
+    override fun notifMessage(partner: String) = "$partner sent you a message."
+    override fun notifVoice(partner: String) = "$partner sent you a voice message. 🎤"
     override val recordingNow = "🔴 Recording… release to send"
     override val micDenied = "Microphone permission is needed to send voice messages."
     override val voiceTooShort = "Too short - hold the button while you speak."
@@ -360,6 +374,13 @@ object BurmeseStrings : Strings {
     override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
+    override fun notifYourTurn(partner: String) = "$partner ကစားပြီးပြီ၊ သင့်အလှည့်ပါ! 💕"
+    override fun notifJoined(partner: String) = "$partner room ထဲ ဝင်လာပါပြီ။"
+    override val notifStart = "ဂိမ်း စပါပြီ!"
+    override val notifWin = "နိုင်ပါပြီ! 🎉"
+    override val notifLose = "ဂိမ်းပြီးပါပြီ၊ Partner နိုင်သွားတယ်။"
+    override fun notifMessage(partner: String) = "$partner က စာပို့ထားတယ်။"
+    override fun notifVoice(partner: String) = "$partner က အသံမက်ဆေ့ချ် ပို့ထားတယ်။ 🎤"
     override val recordingNow = "🔴 အသံသွင်းနေသည်… လွှတ်လိုက်ရင် ပို့မယ်"
     override val micDenied = "အသံပို့ဖို့ မိုက်ခရိုဖုန်း ခွင့်ပြုချက် လိုပါတယ်။"
     override val voiceTooShort = "တိုလွန်းတယ်၊ ပြောနေတုန်း ခလုတ်ကို ဖိထားပါ။"

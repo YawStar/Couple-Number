@@ -69,6 +69,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         it.vibrationOn = store.vibrationOn
     }
 
+    private val notifier = Notifier(app)
+    private var inForeground = true
     private val recorder = VoiceRecorder(app)
     private val player = VoicePlayer(app)
     private val voiceCache = HashMap<String, ByteArray>()
@@ -118,6 +120,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onTimeLimitChange(seconds: Int) {
         store.timeLimit = seconds
         _state.update { it.copy(timeLimitInput = seconds) }
+    }
+
+    /** Called by the activity when the app goes to / comes back from the background. */
+    fun setForeground(foreground: Boolean) {
+        inForeground = foreground
+        if (foreground) notifier.cancelAll()
     }
 
     fun onSoundToggle(on: Boolean) {
@@ -255,6 +263,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
         val newText = fresh.count { it.by != session.role && !it.isEmoji }
         val emoji = fresh.lastOrNull { it.isEmoji }
+        if (!inForeground) {
+            fresh.lastOrNull { it.by != session.role && !it.isEmoji }?.let { m ->
+                val who = room.nameOf(session.role.other)
+                notifier.show(
+                    Notifier.ID_CHAT, txt.appTitle,
+                    if (m.voiceMs > 0) txt.notifVoice(who) else txt.notifMessage(who),
+                )
+            }
+        }
         if (newText > 0) feedback.play(Cue.MESSAGE)
         else if (fresh.any { it.by != session.role && it.isEmoji }) feedback.play(Cue.REACTION)
         _state.update {
@@ -449,6 +466,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         _state.update { it.copy(room = room) }
                         announceSkippedTurn(previous, room, session)
                         playRoomCues(previous, room, session.role)
+                        notifyRoomChanges(previous, room, session.role)
                         handleChat(room, session)
                         maybeStartGame(room, session)
                         scheduleTurnTimeout(room, session)
@@ -489,6 +507,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (room.turn == session.role) txt.msgPartnerRanOut(room.nameOf(session.role.other))
             else txt.msgYourSkipped
         )
+    }
+
+    /** While the app is in the background, tells the player about things that need them. */
+    private fun notifyRoomChanges(previous: Room?, room: Room, me: Role) {
+        if (previous == null || inForeground) return
+        val t = txt
+        val partner = room.nameOf(me.other)
+        val body: String? = when {
+            previous.phase == Phase.WAITING && room.phase == Phase.SETUP -> t.notifJoined(partner)
+            previous.phase == Phase.SETUP && room.phase == Phase.PLAYING ->
+                if (room.turn == me) t.notifYourTurn(partner) else t.notifStart
+            previous.phase == Phase.PLAYING && room.phase == Phase.FINISHED ->
+                if (room.winner == me) t.notifWin else t.notifLose
+            previous.phase == Phase.PLAYING && room.phase == Phase.PLAYING -> {
+                val fresh = room.guesses.drop(previous.guesses.size)
+                val myTurnNow = room.turn == me && (previous.turn != room.turn || fresh.isNotEmpty())
+                if (myTurnNow) t.notifYourTurn(partner) else null
+            }
+            else -> null
+        }
+        if (body != null) notifier.show(Notifier.ID_GAME, txt.appTitle, body)
     }
 
     /** Plays a sound/vibration for what just changed in the room. */
@@ -553,6 +592,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeSession(message: String?) {
+        notifier.cancelAll()
         recorder.cancel()
         player.stop()
         voiceCache.clear()
