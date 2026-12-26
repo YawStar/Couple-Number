@@ -162,7 +162,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.recording) return
         stopPlayback()
         if (recorder.start()) _state.update { it.copy(recording = true) }
-        else post(txt.voiceFailed)
+        else post(txt.voiceFailed + " [record: ${recorder.lastError}]")
     }
 
     fun micDenied() = post(txt.micDenied)
@@ -182,7 +182,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 // timed out: stays queued until we're back online
             } catch (e: Exception) {
-                post(txt.voiceFailed)
+                post(txt.voiceFailed + " [send: ${e.message}]")
             }
         }
     }

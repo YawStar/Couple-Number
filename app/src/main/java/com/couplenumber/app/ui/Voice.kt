@@ -15,6 +15,10 @@ class VoiceRecorder(private val context: Context) {
     private var file: File? = null
     private var startedAt = 0L
 
+    /** Why the last start() failed (shown to help find the problem). */
+    var lastError: String? = null
+        private set
+
     @Suppress("DEPRECATION")
     fun start(): Boolean {
         cancel()
@@ -36,6 +40,7 @@ class VoiceRecorder(private val context: Context) {
             startedAt = System.currentTimeMillis()
             true
         } catch (e: Exception) {
+            lastError = e.javaClass.simpleName + ": " + (e.message ?: "")
             cancel()
             false
         }
