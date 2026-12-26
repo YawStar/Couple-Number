@@ -260,6 +260,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 🎲 Fills the boxes with random digits (repeats allowed). */
+    fun onRandomNumber() {
+        _state.update { st ->
+            val n = st.room?.digits ?: return@update st
+            st.copy(input = (1..n).map { kotlin.random.Random.nextInt(10) }.joinToString(""))
+        }
+        feedback.play(Cue.PREVIEW)
+    }
+
     fun onBackspace() = _state.update { it.copy(input = it.input.dropLast(1)) }
 
     // ---------------------------------------------------------------- game

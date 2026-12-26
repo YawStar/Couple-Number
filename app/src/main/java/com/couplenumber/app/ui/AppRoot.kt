@@ -25,7 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +104,13 @@ private fun AppContent(state: UiState, vm: GameViewModel) {
 private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewModel) {
     val s = LocalStrings.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+
+    // Keep the screen awake while in a room so it doesn't lock mid-game.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
 
     Column(Modifier.fillMaxSize()) {
         // Top bar: room code + Leave

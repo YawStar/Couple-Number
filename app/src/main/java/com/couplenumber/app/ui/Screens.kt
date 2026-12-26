@@ -441,6 +441,11 @@ fun SetupScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modif
             )
             Spacer(Modifier.height(8.dp))
             DigitBoxes(state.input, room.digits)
+            OutlinedButton(
+                onClick = vm::onRandomNumber,
+                enabled = !state.busy,
+                modifier = Modifier.padding(top = 12.dp),
+            ) { Text("🎲  ${s.randomNumber}") }
             Spacer(Modifier.weight(1f))
             NumPad(
                 keysEnabled = !state.busy,
