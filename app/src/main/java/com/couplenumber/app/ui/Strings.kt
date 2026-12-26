@@ -102,6 +102,9 @@ interface Strings {
     val sayHi: String
     val messageHint: String
     val holdToTalk: String
+    fun msgGuestOutdated(name: String): String
+    val errUpdateRequired: String
+    val errPartnerOutdated: String
     val modeTitle: String
     val modeGuess: String
     val modeTiles: String
@@ -249,6 +252,10 @@ object EnglishStrings : Strings {
     override val sayHi = "Say hi! 💕"
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
+    override fun msgGuestOutdated(name: String) =
+        "$name's app is an older version, so they were removed. Ask them to update, then join again with the same code."
+    override val errUpdateRequired = "Your app is out of date. Please update to the newest version, then join again."
+    override val errPartnerOutdated = "The room creator's app is an older version. Ask them to update the app, then try again."
     override val modeTitle = "Game mode"
     override val modeGuess = "Guess Numbers"
     override val modeTiles = "Lucky Tiles"
@@ -393,6 +400,10 @@ object BurmeseStrings : Strings {
     override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
+    override fun msgGuestOutdated(name: String) =
+        "$name ရဲ့ app က version အဟောင်းမို့ ပြန်ထုတ်လိုက်ပါတယ်။ Update လုပ်ခိုင်းပြီး ကုဒ်အတူတူနဲ့ ပြန်ဝင်ခိုင်းပါ။"
+    override val errUpdateRequired = "သင့် app က version အဟောင်းဖြစ်နေပါတယ်။ နောက်ဆုံး version သို့ Update လုပ်ပြီးမှ ပြန်ဝင်ပါ။"
+    override val errPartnerOutdated = "အခန်းဖွင့်ထားသူရဲ့ app က version အဟောင်းဖြစ်နေပါတယ်။ သူ့ကို Update လုပ်ခိုင်းပြီးမှ ပြန်ကြိုးစားပါ။"
     override val modeTitle = "ဂိမ်း မုဒ်"
     override val modeGuess = "Guess Numbers"
     override val modeTiles = "Lucky Tiles"

@@ -1,5 +1,6 @@
 package com.couplenumber.app.data
 
+import com.couplenumber.app.BuildConfig
 import com.couplenumber.app.model.ChatMessage
 import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
@@ -26,7 +27,7 @@ import kotlin.coroutines.resumeWithException
 
 /** A problem we want to show to the player in plain words. */
 class GameError(val kind: Kind, val detail: String? = null) : Exception(kind.name) {
-    enum class Kind { CREATE_FAILED, ROOM_NOT_FOUND, ROOM_FULL_OR_STARTED, ROOM_FULL, PARTNER_NO_NUMBER, SEND_FAILED }
+    enum class Kind { CREATE_FAILED, ROOM_NOT_FOUND, ROOM_FULL_OR_STARTED, ROOM_FULL, PARTNER_NO_NUMBER, SEND_FAILED, UPDATE_REQUIRED, PARTNER_OUTDATED }
 }
 
 /**
@@ -121,6 +122,7 @@ class GameRepository {
                 val data = hashMapOf<String, Any?>(
                         "digits" to digits,
                         "mode" to mode.key,
+                        "appVersion" to BuildConfig.VERSION_CODE,
                         "timeLimit" to timeLimitSec,
                         "status" to Phase.WAITING.key,
                         "starter" to Role.HOST.key,
@@ -141,13 +143,20 @@ class GameRepository {
         val ref = roomRef(code)
         val snapshot = ref.get().await()
         if (!snapshot.exists()) throw GameError(GameError.Kind.ROOM_NOT_FOUND, code)
+        // Both phones must run the same app version.
+        val hostVersion = (snapshot.child("appVersion").value as? Number)?.toInt() ?: 0
+        if (hostVersion > BuildConfig.VERSION_CODE) throw GameError(GameError.Kind.UPDATE_REQUIRED)
+        if (hostVersion < BuildConfig.VERSION_CODE) throw GameError(GameError.Kind.PARTNER_OUTDATED)
         if (Phase.fromKey(snapshot.child("status").value as? String) != Phase.WAITING) {
             throw GameError(GameError.Kind.ROOM_FULL_OR_STARTED)
         }
         if (!claimGuestSlot(ref, guestName)) {
             throw GameError(GameError.Kind.ROOM_FULL)
         }
-        val updates = hashMapOf<String, Any?>("avatars/guest" to guestAvatar)
+        val updates = hashMapOf<String, Any?>(
+            "avatars/guest" to guestAvatar,
+            "guestVersion" to BuildConfig.VERSION_CODE,
+        )
         if (GameMode.fromKey(snapshot.child("mode").value as? String) == GameMode.TILES) {
             // Tile game has no secret numbers to set up: start right away.
             val starter = Role.fromKey(snapshot.child("starter").value as? String) ?: Role.HOST
@@ -243,6 +252,29 @@ class GameRepository {
             updates["turnStartedAt"] = serverNow()
         }
         ref.updateChildren(updates).await()
+    }
+
+    /**
+     * Sends a guest with a different app version out of the room. The room stays open
+     * (same code) so they can join again after updating.
+     */
+    suspend fun rejectGuest(code: String) {
+        roomRef(code).updateChildren(
+            hashMapOf<String, Any?>(
+                "players/guest" to null,
+                "avatars/guest" to null,
+                "guestVersion" to null,
+                "presence/guest" to null,
+                "presence/guestSeen" to null,
+                "status" to Phase.WAITING.key,
+                "secrets" to null,
+                "guesses" to null,
+                "picks" to null,
+                "winner" to null,
+                "turn" to null,
+                "turnStartedAt" to null,
+            )
+        ).await()
     }
 
     /** Tile game: takes tile [index]. When the last tile is gone the higher total wins. */
@@ -468,6 +500,7 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         guestOnline = child("presence").child("guest").value != false,
         hostSeen = (child("presence").child("hostSeen").value as? Number)?.toLong() ?: 0L,
         guestSeen = (child("presence").child("guestSeen").value as? Number)?.toLong() ?: 0L,
+        guestVersion = (child("guestVersion").value as? Number)?.toInt() ?: 0,
         mode = GameMode.fromKey(child("mode").value as? String),
         tiles = child("tiles").value as? String ?: "",
         picks = child("picks").children.mapNotNull { p ->

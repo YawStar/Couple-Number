@@ -3,6 +3,7 @@ package com.couplenumber.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.couplenumber.app.BuildConfig
 import com.couplenumber.app.data.GameError
 import com.couplenumber.app.data.GameRepository
 import com.couplenumber.app.data.SessionStore
@@ -95,6 +96,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private var observeJob: Job? = null
     private var startingGame = false
+    private var rejectingGuest = false
     private var timerJob: Job? = null
     private var chatInitialized = false
     private var seenChatId: String? = null
@@ -483,6 +485,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         val previous = _state.value.room
                         _state.update { it.copy(room = room) }
                         announceSkippedTurn(previous, room, session)
+                        checkGuestVersion(room, session)
                         playRoomCues(previous, room, session.role)
                         notifyRoomChanges(previous, room, session.role)
                         handleChat(room, session)
@@ -525,6 +528,26 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (room.turn == session.role) txt.msgPartnerRanOut(room.nameOf(session.role.other))
             else txt.msgYourSkipped
         )
+    }
+
+    /** Host only: a guest whose app version differs (e.g. an old app) is sent out of the room. */
+    private fun checkGuestVersion(room: Room, session: Session) {
+        if (session.role != Role.HOST || rejectingGuest) return
+        if (room.guestName == null || room.phase == Phase.WAITING) return
+        if (room.guestVersion == BuildConfig.VERSION_CODE) return
+        rejectingGuest = true
+        post(txt.msgGuestOutdated(room.guestName))
+        viewModelScope.launch {
+            try {
+                repo.rejectGuest(room.code)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the next room update will try again
+            } finally {
+                rejectingGuest = false
+            }
+        }
     }
 
     /** While the app is in the background, tells the player about things that need them. */
@@ -677,4 +700,6 @@ private fun GameError.localized(s: Strings): String = when (kind) {
     GameError.Kind.ROOM_FULL -> s.errRoomFull
     GameError.Kind.PARTNER_NO_NUMBER -> s.errPartnerNoNumber
     GameError.Kind.SEND_FAILED -> s.msgSendFailed
+    GameError.Kind.UPDATE_REQUIRED -> s.errUpdateRequired
+    GameError.Kind.PARTNER_OUTDATED -> s.errPartnerOutdated
 }

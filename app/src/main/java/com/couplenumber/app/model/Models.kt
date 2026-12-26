@@ -87,6 +87,8 @@ data class Room(
     val mode: GameMode = GameMode.GUESS,
     val tiles: String = "",
     val picks: Map<Int, Role> = emptyMap(),
+    /** App version (versionCode) of the guest's phone; 0 = very old app that doesn't report it. */
+    val guestVersion: Int = 0,
 ) {
     val tileCount: Int get() = tiles.length
 
