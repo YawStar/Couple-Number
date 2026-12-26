@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.couplenumber.app.DeepLink
+import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.Role
 import com.couplenumber.app.model.Room
@@ -174,6 +175,33 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
 
         // ---- Create room
         SectionCard(title = s.createRoomTitle) {
+            Text(s.modeTitle, style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GameMode.entries.forEach { m ->
+                    FilterChip(
+                        selected = state.gameMode == m,
+                        onClick = { vm.onGameModeChange(m) },
+                        label = { Text(if (m == GameMode.GUESS) s.modeGuess else s.modeTiles) },
+                    )
+                }
+            }
+            if (state.gameMode == GameMode.TILES) {
+                Text(s.tileCountQuestion, style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameRules.TILE_COUNT_OPTIONS.forEach { n ->
+                        FilterChip(
+                            selected = state.tileCount == n,
+                            onClick = { vm.onTileCountChange(n) },
+                            label = { Text("$n") },
+                        )
+                    }
+                }
+                Text(
+                    s.tilesRule,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
             Text(
                 s.digitsQuestion(GameRules.MIN_DIGITS, GameRules.MAX_DIGITS),
                 style = MaterialTheme.typography.bodyMedium,
@@ -193,6 +221,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 12.dp),
                 )
+            }
             }
             Text(s.timePerTurn, style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -367,7 +396,7 @@ fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        s.digitNumbers(room.digits),
+                        if (room.mode == GameMode.TILES) s.modeTiles else s.digitNumbers(room.digits),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -538,7 +567,7 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
  * as the turn's time runs out (the bar and seconds turn yellow in the last 5 seconds).
  */
 @Composable
-private fun TurnBanner(room: Room, myTurn: Boolean, partner: String, vm: GameViewModel) {
+fun TurnBanner(room: Room, myTurn: Boolean, partner: String, vm: GameViewModel) {
     val s = LocalStrings.current
     val limitMs = room.timeLimitSec * 1000L
     var remainingMs by remember { mutableLongStateOf(limitMs) }

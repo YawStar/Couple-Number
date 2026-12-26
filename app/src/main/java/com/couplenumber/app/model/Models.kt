@@ -14,6 +14,16 @@ enum class Role(val key: String) {
     }
 }
 
+/** The two ways to play. Names shown to players come from Strings. */
+enum class GameMode(val key: String) {
+    GUESS("guess"),   // guess the partner's secret number
+    TILES("tiles");   // pick hidden tiles, highest total wins
+
+    companion object {
+        fun fromKey(key: String?): GameMode = entries.firstOrNull { it.key == key } ?: GUESS
+    }
+}
+
 enum class Phase(val key: String) {
     WAITING("waiting"),   // host created the room, waiting for partner
     SETUP("setup"),       // both joined, each chooses a secret number
@@ -73,7 +83,20 @@ data class Room(
     /** Server time (ms) of each phone's last heartbeat; 0 = none yet. */
     val hostSeen: Long = 0L,
     val guestSeen: Long = 0L,
+    /** Game mode; for TILES: [tiles] holds one digit (0-9) per tile, [picks] who took which tile. */
+    val mode: GameMode = GameMode.GUESS,
+    val tiles: String = "",
+    val picks: Map<Int, Role> = emptyMap(),
 ) {
+    val tileCount: Int get() = tiles.length
+
+    /** Total of the numbers on the tiles this player has taken. */
+    fun scoreOf(role: Role): Int =
+        picks.filterValues { it == role }.keys.sumOf { (tiles.getOrNull(it) ?: '0') - '0' }
+
+    /** Guesses + tile picks so far; changes whenever somebody makes a move. */
+    val moveCount: Int get() = guesses.size + picks.size
+
     /**
      * True if the partner's phone seems to have lost its connection: the server flagged it
      * offline, or it stopped sending heartbeats for a while.
@@ -116,6 +139,13 @@ object GameRules {
     /** Turn time limits the room creator can pick (0 = no limit). */
     val TIME_LIMIT_OPTIONS = listOf(15, 30, 45, 60, 0)
     const val DEFAULT_TIME_LIMIT = 30
+
+    /** Tile counts the host can pick for the tile game (all even, so turns are fair). */
+    val TILE_COUNT_OPTIONS = listOf(12, 16, 20, 24, 30)
+    const val DEFAULT_TILE_COUNT = 20
+
+    fun randomTiles(count: Int): String =
+        (1..count).map { kotlin.random.Random.nextInt(10) }.joinToString("")
 
     fun isValidNumber(value: String, digits: Int): Boolean =
         value.length == digits && value.all { it in '0'..'9' }

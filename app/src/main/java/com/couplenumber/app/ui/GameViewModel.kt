@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.couplenumber.app.data.GameError
 import com.couplenumber.app.data.GameRepository
 import com.couplenumber.app.data.SessionStore
+import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.Phase
 import com.couplenumber.app.model.Role
@@ -44,6 +45,8 @@ data class UiState(
     val reaction: Reaction? = null,
     val codeInput: String = "",
     val digitCount: Int = 4,
+    val gameMode: GameMode = GameMode.GUESS,
+    val tileCount: Int = GameRules.DEFAULT_TILE_COUNT,
     val fromInvite: Boolean = false,
 
     // Current game
@@ -295,6 +298,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onCodeChange(value: String) =
         _state.update { it.copy(codeInput = RoomCodes.normalize(value), fromInvite = false) }
 
+    fun onGameModeChange(mode: GameMode) = _state.update { it.copy(gameMode = mode) }
+
+    fun onTileCountChange(count: Int) = _state.update { it.copy(tileCount = count) }
+
     fun onDigitCountChange(value: Int) = _state.update {
         it.copy(digitCount = value.coerceIn(GameRules.MIN_DIGITS, GameRules.MAX_DIGITS))
     }
@@ -318,7 +325,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val name = s.nameInput.trim()
         if (name.isEmpty()) return post(txt.msgEnterName)
         launchBusy {
-            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput)
+            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput, s.gameMode, s.tileCount)
             store.name = name
             val session = Session(code, Role.HOST)
             store.saveSession(session)
@@ -394,11 +401,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Tile game: take tile [index] (only on your turn). */
+    fun pickTile(index: Int) {
+        val s = _state.value
+        val room = s.room ?: return
+        val role = s.session?.role ?: return
+        if (room.mode != GameMode.TILES || room.phase != Phase.PLAYING || room.turn != role) return
+        if (room.picks.containsKey(index)) return
+        launchBusy { repo.pickTile(room, role, index) }
+    }
+
     fun playAgain() {
         val room = _state.value.room ?: return
         if (room.phase != Phase.FINISHED) return
         launchBusy {
-            repo.rematch(room.code, room.starter.other)
+            if (room.mode == GameMode.TILES) repo.rematchTiles(room.code, room.starter.other, room.tileCount)
+            else repo.rematch(room.code, room.starter.other)
             _state.update { it.copy(input = "") }
         }
     }
@@ -502,7 +520,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun announceSkippedTurn(previous: Room?, room: Room, session: Session) {
         if (previous == null) return
         if (previous.phase != Phase.PLAYING || room.phase != Phase.PLAYING) return
-        if (previous.turn == room.turn || previous.guesses.size != room.guesses.size) return
+        if (previous.turn == room.turn || previous.moveCount != room.moveCount) return
         post(
             if (room.turn == session.role) txt.msgPartnerRanOut(room.nameOf(session.role.other))
             else txt.msgYourSkipped
@@ -516,13 +534,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val partner = room.nameOf(me.other)
         val body: String? = when {
             previous.phase == Phase.WAITING && room.phase == Phase.SETUP -> t.notifJoined(partner)
+            previous.phase == Phase.WAITING && room.phase == Phase.PLAYING ->
+                if (room.turn == me) t.notifYourTurn(partner) else t.notifJoined(partner)
             previous.phase == Phase.SETUP && room.phase == Phase.PLAYING ->
                 if (room.turn == me) t.notifYourTurn(partner) else t.notifStart
             previous.phase == Phase.PLAYING && room.phase == Phase.FINISHED ->
-                if (room.winner == me) t.notifWin else t.notifLose
+                when (room.winner) {
+                    me -> t.notifWin
+                    null -> t.tilesDraw
+                    else -> t.notifLose
+                }
             previous.phase == Phase.PLAYING && room.phase == Phase.PLAYING -> {
-                val fresh = room.guesses.drop(previous.guesses.size)
-                val myTurnNow = room.turn == me && (previous.turn != room.turn || fresh.isNotEmpty())
+                val myTurnNow = room.turn == me &&
+                    (previous.turn != room.turn || room.moveCount != previous.moveCount)
                 if (myTurnNow) t.notifYourTurn(partner) else null
             }
             else -> null
@@ -534,22 +558,32 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun playRoomCues(previous: Room?, room: Room, me: Role) {
         if (previous == null) return
         when {
-            previous.phase == Phase.WAITING && room.phase == Phase.SETUP ->
+            previous.phase == Phase.WAITING && (room.phase == Phase.SETUP || room.phase == Phase.PLAYING) ->
                 feedback.play(Cue.JOINED)
 
             previous.phase == Phase.SETUP && room.phase == Phase.PLAYING ->
                 feedback.play(if (room.turn == me) Cue.YOUR_TURN else Cue.START)
 
             previous.phase == Phase.PLAYING && room.phase == Phase.FINISHED ->
-                feedback.play(if (room.winner == me) Cue.WIN else Cue.LOSE)
+                feedback.play(
+                    when (room.winner) {
+                        me -> Cue.WIN
+                        null -> Cue.START // draw
+                        else -> Cue.LOSE
+                    }
+                )
 
             previous.phase == Phase.PLAYING && room.phase == Phase.PLAYING -> {
                 val fresh = room.guesses.drop(previous.guesses.size)
+                val freshPicks = room.picks.keys.filter { it !in previous.picks }
                 val mine = fresh.lastOrNull { it.by == me }
+                val myPick = freshPicks.firstOrNull { room.picks[it] == me }
+                val moved = fresh.isNotEmpty() || freshPicks.isNotEmpty()
                 when {
                     mine != null -> feedback.guessMine(mine.correct, room.digits)
-                    fresh.isNotEmpty() && room.turn == me -> feedback.play(Cue.YOUR_TURN)
-                    fresh.isEmpty() && previous.turn != room.turn ->
+                    myPick != null -> feedback.guessMine(room.tiles[myPick] - '0', 9)
+                    moved && room.turn == me -> feedback.play(Cue.YOUR_TURN)
+                    !moved && previous.turn != room.turn ->
                         feedback.play(if (room.turn == me) Cue.YOUR_TURN else Cue.TIMEOUT)
                 }
             }

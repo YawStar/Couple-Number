@@ -1,6 +1,7 @@
 package com.couplenumber.app.data
 
 import com.couplenumber.app.model.ChatMessage
+import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.Guess
 import com.couplenumber.app.model.Phase
@@ -104,23 +105,31 @@ class GameRepository {
     // ------------------------------------------------------------ room set-up
 
     /** Creates a room and returns its 6-character code. */
-    suspend fun createRoom(hostName: String, hostAvatar: Int, digits: Int, timeLimitSec: Int): String {
+    suspend fun createRoom(
+        hostName: String,
+        hostAvatar: Int,
+        digits: Int,
+        timeLimitSec: Int,
+        mode: GameMode = GameMode.GUESS,
+        tileCount: Int = GameRules.DEFAULT_TILE_COUNT,
+    ): String {
         require(digits in GameRules.MIN_DIGITS..GameRules.MAX_DIGITS)
         repeat(5) {
             val code = RoomCodes.generate()
             val ref = roomRef(code)
             if (!ref.get().await().exists()) {
-                ref.setValue(
-                    mapOf(
+                val data = hashMapOf<String, Any?>(
                         "digits" to digits,
+                        "mode" to mode.key,
                         "timeLimit" to timeLimitSec,
                         "status" to Phase.WAITING.key,
                         "starter" to Role.HOST.key,
                         "players" to mapOf(Role.HOST.key to hostName),
                         "avatars" to mapOf(Role.HOST.key to hostAvatar),
                         "createdAt" to ServerValue.TIMESTAMP,
-                    )
-                ).await()
+                )
+                if (mode == GameMode.TILES) data["tiles"] = GameRules.randomTiles(tileCount)
+                ref.setValue(data).await()
                 return code
             }
         }
@@ -138,12 +147,17 @@ class GameRepository {
         if (!claimGuestSlot(ref, guestName)) {
             throw GameError(GameError.Kind.ROOM_FULL)
         }
-        ref.updateChildren(
-            mapOf(
-                "avatars/guest" to guestAvatar,
-                "status" to Phase.SETUP.key,
-            )
-        ).await()
+        val updates = hashMapOf<String, Any?>("avatars/guest" to guestAvatar)
+        if (GameMode.fromKey(snapshot.child("mode").value as? String) == GameMode.TILES) {
+            // Tile game has no secret numbers to set up: start right away.
+            val starter = Role.fromKey(snapshot.child("starter").value as? String) ?: Role.HOST
+            updates["status"] = Phase.PLAYING.key
+            updates["turn"] = starter.key
+            updates["turnStartedAt"] = serverNow()
+        } else {
+            updates["status"] = Phase.SETUP.key
+        }
+        ref.updateChildren(updates).await()
     }
 
     /** Atomically takes the guest seat so two people can't join the same room. */
@@ -229,6 +243,45 @@ class GameRepository {
             updates["turnStartedAt"] = serverNow()
         }
         ref.updateChildren(updates).await()
+    }
+
+    /** Tile game: takes tile [index]. When the last tile is gone the higher total wins. */
+    suspend fun pickTile(room: Room, role: Role, index: Int) {
+        if (index !in 0 until room.tileCount || room.picks.containsKey(index)) return
+        val after = room.copy(picks = room.picks + (index to role))
+        val updates = hashMapOf<String, Any?>("picks/$index" to role.key)
+        if (after.picks.size >= after.tileCount) {
+            val mine = after.scoreOf(role)
+            val theirs = after.scoreOf(role.other)
+            val winner = when {
+                mine > theirs -> role
+                theirs > mine -> role.other
+                else -> null
+            }
+            updates["status"] = Phase.FINISHED.key
+            updates["turn"] = null
+            updates["winner"] = winner?.key
+            if (winner != null) updates["wins/${winner.key}"] = room.winsOf(winner) + 1
+        } else {
+            updates["turn"] = role.other.key
+            updates["turnStartedAt"] = serverNow()
+        }
+        roomRef(room.code).updateChildren(updates).await()
+    }
+
+    /** New tile round: fresh shuffled tiles, other player starts. */
+    suspend fun rematchTiles(code: String, newStarter: Role, tileCount: Int) {
+        roomRef(code).updateChildren(
+            hashMapOf<String, Any?>(
+                "tiles" to GameRules.randomTiles(tileCount),
+                "picks" to null,
+                "status" to Phase.PLAYING.key,
+                "starter" to newStarter.key,
+                "winner" to null,
+                "turn" to newStarter.key,
+                "turnStartedAt" to serverNow(),
+            )
+        ).await()
     }
 
     /** Starts a new round in the same room; the other player guesses first. */
@@ -415,5 +468,12 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         guestOnline = child("presence").child("guest").value != false,
         hostSeen = (child("presence").child("hostSeen").value as? Number)?.toLong() ?: 0L,
         guestSeen = (child("presence").child("guestSeen").value as? Number)?.toLong() ?: 0L,
+        mode = GameMode.fromKey(child("mode").value as? String),
+        tiles = child("tiles").value as? String ?: "",
+        picks = child("picks").children.mapNotNull { p ->
+            val i = p.key?.toIntOrNull() ?: return@mapNotNull null
+            val r = Role.fromKey(p.value as? String) ?: return@mapNotNull null
+            i to r
+        }.toMap(),
     )
 }

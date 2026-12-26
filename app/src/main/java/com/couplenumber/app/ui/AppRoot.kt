@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.Phase
 import com.couplenumber.app.model.Role
 import com.couplenumber.app.model.Room
@@ -125,7 +126,8 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                s.roomTitle(room.code, room.digits, room.timeLimitSec),
+                if (room.mode == GameMode.TILES) s.roomTitleTiles(room.code, room.tileCount, room.timeLimitSec)
+                else s.roomTitle(room.code, room.digits, room.timeLimitSec),
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -167,8 +169,12 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
             when (room.phase) {
                 Phase.WAITING -> LobbyScreen(room, role)
                 Phase.SETUP -> SetupScreen(state, room, role, vm)
-                Phase.PLAYING -> GameScreen(state, room, role, vm)
-                Phase.FINISHED -> FinishedScreen(room, role, vm, state.busy)
+                Phase.PLAYING ->
+                    if (room.mode == GameMode.TILES) TilesScreen(state, room, role, vm)
+                    else GameScreen(state, room, role, vm)
+                Phase.FINISHED ->
+                    if (room.mode == GameMode.TILES) TilesFinishedScreen(room, role, vm, state.busy)
+                    else FinishedScreen(room, role, vm, state.busy)
             }
 
             FloatingReaction(

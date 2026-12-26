@@ -102,6 +102,15 @@ interface Strings {
     val sayHi: String
     val messageHint: String
     val holdToTalk: String
+    val modeTitle: String
+    val modeGuess: String
+    val modeTiles: String
+    val tileCountQuestion: String
+    val tilesRule: String
+    fun roomTitleTiles(code: String, tiles: Int, timeSec: Int): String
+    fun tilesScoreLine(mine: Int, partner: String, theirs: Int): String
+    val tilesDraw: String
+    val tilesPick: String
     fun notifYourTurn(partner: String): String
     fun notifJoined(partner: String): String
     val notifStart: String
@@ -240,6 +249,16 @@ object EnglishStrings : Strings {
     override val sayHi = "Say hi! 💕"
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
+    override val modeTitle = "Game mode"
+    override val modeGuess = "Guess Numbers"
+    override val modeTiles = "Lucky Tiles"
+    override val tileCountQuestion = "How many tiles?"
+    override val tilesRule = "Take turns picking hidden tiles (0-9). The number on each tile you pick is added to your score. When all tiles are gone, the highest total wins!"
+    override fun roomTitleTiles(code: String, tiles: Int, timeSec: Int) =
+        "Room $code · $tiles tiles" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override fun tilesScoreLine(mine: Int, partner: String, theirs: Int) = "You $mine  ·  $partner $theirs"
+    override val tilesDraw = "It's a draw! 🤝"
+    override val tilesPick = "Tap a tile to pick it"
     override fun notifYourTurn(partner: String) = "$partner played. It's your turn! 💕"
     override fun notifJoined(partner: String) = "$partner joined the room."
     override val notifStart = "The game has started!"
@@ -374,6 +393,16 @@ object BurmeseStrings : Strings {
     override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
+    override val modeTitle = "ဂိမ်း မုဒ်"
+    override val modeGuess = "Guess Numbers"
+    override val modeTiles = "Lucky Tiles"
+    override val tileCountQuestion = "အကွက် ဘယ်နှစ်ကွက်လဲ?"
+    override val tilesRule = "အကွက်ဖုံးထားတာတွေကို တစ်လှည့်စီ ရွေးပါ (0-9)။ ရွေးတဲ့ အကွက်ပေါ်က နံပါတ်ကို ကိုယ့်ရမှတ်ထဲ ပေါင်းထည့်မယ်။ အကွက်ကုန်ရင် ပေါင်းလဒ် အများဆုံးသူ နိုင်ပါတယ်!"
+    override fun roomTitleTiles(code: String, tiles: Int, timeSec: Int) =
+        "အခန်း $code · $tiles ကွက်" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override fun tilesScoreLine(mine: Int, partner: String, theirs: Int) = "သင် $mine  ·  $partner $theirs"
+    override val tilesDraw = "ရှုံးနိုင်မရှိ၊ ပွဲညီပါတယ်! 🤝"
+    override val tilesPick = "အကွက်တစ်ခုကို နှိပ်ပြီး ရွေးပါ"
     override fun notifYourTurn(partner: String) = "$partner ကစားပြီးပြီ၊ သင့်အလှည့်ပါ! 💕"
     override fun notifJoined(partner: String) = "$partner room ထဲ ဝင်လာပါပြီ။"
     override val notifStart = "ဂိမ်း စပါပြီ!"
