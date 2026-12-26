@@ -36,6 +36,13 @@ class SessionStore(context: Context) {
             prefs.edit().putString(KEY_LANG, value).apply()
         }
 
+    /** True once the player pressed "Done" in the profile dialog (existing players with a name count as done). */
+    var profileDone: Boolean
+        get() = prefs.getBoolean(KEY_PROFILE_DONE, name.isNotBlank())
+        set(value) {
+            prefs.edit().putBoolean(KEY_PROFILE_DONE, value).apply()
+        }
+
     var soundOn: Boolean
         get() = prefs.getBoolean(KEY_SOUND, true)
         set(value) {
@@ -70,6 +77,7 @@ class SessionStore(context: Context) {
         const val KEY_AVATAR = "avatar"
         const val KEY_LANG = "language"
         const val KEY_TIME_LIMIT = "time_limit"
+        const val KEY_PROFILE_DONE = "profile_done"
         const val KEY_SOUND = "sound_on"
         const val KEY_VIBRATION = "vibration_on"
         const val KEY_CODE = "room_code"

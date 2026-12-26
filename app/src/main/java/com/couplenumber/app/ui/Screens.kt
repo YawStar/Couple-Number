@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -87,19 +88,57 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // ---- Top bar: profile (picture + name) on the left, settings on the right
+        var showProfile by rememberSaveable { mutableStateOf(!state.profileDone) }
+        var showSettings by rememberSaveable { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Lang.entries.forEach { l ->
-                FilterChip(
-                    selected = state.lang == l,
-                    onClick = { vm.onLanguageChange(l) },
-                    label = { Text(l.label) },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.clickable { showProfile = true },
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AvatarImage(state.avatarInput, 40.dp)
+                    Text(
+                        state.nameInput.ifBlank { s.nameLabel },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
             }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clickable { showSettings = true },
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Text("⚙️", fontSize = 24.sp)
+                }
+            }
+        }
+        if (showProfile) {
+            ProfileDialog(
+                state = state,
+                vm = vm,
+                onDone = {
+                    vm.onProfileDone()
+                    showProfile = false
+                },
+            )
+        }
+        if (showSettings) {
+            SettingsDialog(state = state, vm = vm, onDone = { showSettings = false })
         }
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -116,62 +155,6 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-        }
-
-        // ---- Profile (picture + name)
-        var showPicker by rememberSaveable { mutableStateOf(false) }
-        SectionCard(title = s.profileTitle) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Box(modifier = Modifier.clickable { showPicker = true }) {
-                    AvatarImage(state.avatarInput, 80.dp)
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFFD6336C),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(28.dp),
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("✎", color = Color.White, fontSize = 15.sp)
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = state.nameInput,
-                    onValueChange = vm::onNameChange,
-                    label = { Text(s.nameLabel) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done,
-                    ),
-                )
-            }
-            Text(
-                s.tapPictureHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (showPicker) {
-                AvatarPickerDialog(
-                    selected = state.avatarInput,
-                    onSelect = vm::onAvatarChange,
-                    onDismiss = { showPicker = false },
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("May", "DDMin").forEach { n ->
-                    FilterChip(
-                        selected = state.nameInput == n,
-                        onClick = { vm.onNameChange(n) },
-                        label = { Text(n) },
-                    )
-                }
-            }
         }
 
         // ---- Create room
@@ -298,16 +281,6 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
             ) { Text(s.joinButton) }
         }
 
-        SectionCard(s.settingsTitle) {
-            SettingRow(s.soundLabel, state.soundOn, vm::onSoundToggle)
-            SettingRow(s.vibrationLabel, state.vibrationOn, vm::onVibrationToggle)
-            Text(
-                s.soundHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
         Text(
             "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             style = MaterialTheme.typography.labelSmall,
@@ -327,6 +300,107 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
             }
         }
     }
+}
+
+/** Picture + name. Pressing "Done" remembers the profile; it can be reopened from the top bar. */
+@Composable
+private fun ProfileDialog(state: UiState, vm: GameViewModel, onDone: () -> Unit) {
+    val s = LocalStrings.current
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val nameOk = state.nameInput.isNotBlank()
+    AlertDialog(
+        onDismissRequest = { if (nameOk) onDone() },
+        title = { Text(s.profileTitle) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(modifier = Modifier.clickable { showPicker = true }) {
+                    AvatarImage(state.avatarInput, 96.dp)
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFFD6336C),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(30.dp),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("✎", color = Color.White, fontSize = 16.sp)
+                        }
+                    }
+                }
+                Text(
+                    s.tapPictureHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = state.nameInput,
+                    onValueChange = vm::onNameChange,
+                    label = { Text(s.nameLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("May", "DDMin").forEach { n ->
+                        FilterChip(
+                            selected = state.nameInput == n,
+                            onClick = { vm.onNameChange(n) },
+                            label = { Text(n) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDone, enabled = nameOk) { Text(s.doneButton) }
+        },
+    )
+    if (showPicker) {
+        AvatarPickerDialog(
+            selected = state.avatarInput,
+            onSelect = vm::onAvatarChange,
+            onDismiss = { showPicker = false },
+        )
+    }
+}
+
+/** Language, sound and vibration. */
+@Composable
+private fun SettingsDialog(state: UiState, vm: GameViewModel, onDone: () -> Unit) {
+    val s = LocalStrings.current
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(s.settingsTitle) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(s.languageLabel, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Lang.entries.forEach { l ->
+                        FilterChip(
+                            selected = state.lang == l,
+                            onClick = { vm.onLanguageChange(l) },
+                            label = { Text(l.label) },
+                        )
+                    }
+                }
+                SettingRow(s.soundLabel, state.soundOn, vm::onSoundToggle)
+                SettingRow(s.vibrationLabel, state.vibrationOn, vm::onVibrationToggle)
+                Text(
+                    s.soundHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text(s.doneButton) } },
+    )
 }
 
 @Composable

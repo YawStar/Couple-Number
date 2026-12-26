@@ -102,6 +102,8 @@ interface Strings {
     val sayHi: String
     val messageHint: String
     val holdToTalk: String
+    val doneButton: String
+    val languageLabel: String
     val modeMatch: String
     val matchRule: String
     fun roomTitleMatch(code: String, timeSec: Int): String
@@ -186,7 +188,7 @@ object EnglishStrings : Strings {
     override val connecting = "Connecting…"
     override val connectingRoom = "Connecting to the room…"
     override val cancel = "Cancel"
-    override val settingsTitle = "Sound & vibration"
+    override val settingsTitle = "Settings"
     override val randomNumber = "Random number"
     override val partnerOffline = "Offline - reconnecting…"
     override val soundLabel = "Sound"
@@ -257,6 +259,8 @@ object EnglishStrings : Strings {
     override val sayHi = "Say hi! 💕"
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
+    override val doneButton = "Done"
+    override val languageLabel = "Language"
     override val modeMatch = "Number Match"
     override val matchRule = "Take turns removing pairs of numbers that are equal or add up to 10 (next to each other, same column, diagonal, or with only empty cells between). Each pair scores the two numbers added together (9+9 = 18), and emptying a whole row gives +20. Clear the board - the higher score wins!"
     override fun roomTitleMatch(code: String, timeSec: Int) =
@@ -341,7 +345,7 @@ object BurmeseStrings : Strings {
     override val connecting = "ချိတ်ဆက်နေပါတယ်…"
     override val connectingRoom = "အခန်းနဲ့ ချိတ်ဆက်နေပါတယ်…"
     override val cancel = "မလုပ်တော့ပါ"
-    override val settingsTitle = "အသံနှင့် တုန်ခါမှု"
+    override val settingsTitle = "ဆက်တင်"
     override val randomNumber = "ကျပန်းနံပါတ်"
     override val partnerOffline = "လိုင်းပြတ်နေသည်…"
     override val soundLabel = "အသံ"
@@ -411,6 +415,8 @@ object BurmeseStrings : Strings {
     override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
+    override val doneButton = "ပြီးပြီ"
+    override val languageLabel = "ဘာသာစကား"
     override val modeMatch = "Number Match"
     override val matchRule = "တူတဲ့ ဂဏန်း ဒါမှမဟုတ် ပေါင်းရင် ၁၀ ဖြစ်တဲ့ ဂဏန်းနှစ်လုံးကို တစ်လှည့်စီ ဖယ်ပါ (ဘေးချင်းကပ်၊ အပေါ်အောက်၊ ထောင့်ဖြတ်၊ ကြားထဲမှာ ကွက်လပ်ပဲရှိရင်လည်း ရ)။ တစ်တွဲရဲ့ မှတ်က ဂဏန်းနှစ်လုံး ပေါင်းလဒ် (9+9 = 18)၊ တန်းတစ်ခုလုံး ရှင်းနိုင်ရင် +၂၀ ရပါတယ်။ ဘုတ်ကို ရှင်းနိုင်တဲ့အထိ ကစားပြီး ရမှတ်များသူ နိုင်ပါတယ်!"
     override fun roomTitleMatch(code: String, timeSec: Int) =

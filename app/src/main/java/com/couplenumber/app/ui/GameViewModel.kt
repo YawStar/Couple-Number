@@ -34,6 +34,7 @@ data class UiState(
     val avatarInput: Int = 0,
     val lang: Lang = Lang.EN,
     val timeLimitInput: Int = 30,
+    val profileDone: Boolean = true,
     val soundOn: Boolean = true,
     val vibrationOn: Boolean = true,
     val partnerOffline: Boolean = false,
@@ -90,6 +91,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             avatarInput = store.avatar,
             timeLimitInput = store.timeLimit,
             lang = Lang.fromCode(store.language),
+            profileDone = store.profileDone,
             soundOn = store.soundOn,
             vibrationOn = store.vibrationOn,
         )
@@ -292,6 +294,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onLanguageChange(lang: Lang) {
         store.language = lang.code
         _state.update { it.copy(lang = lang) }
+    }
+
+    /** "Done" in the profile dialog: remember the profile so the dialog isn't forced open again. */
+    fun onProfileDone() {
+        store.profileDone = true
+        _state.update { it.copy(profileDone = true) }
     }
 
     fun onAvatarChange(index: Int) {
