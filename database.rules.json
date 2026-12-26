@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "$code.length == 6",
+        ".write": "$code.length == 6",
+        "digits": {
+          ".validate": "newData.isNumber() && newData.val() >= 3 && newData.val() <= 10"
+        }
+      }
+    },
+    "voices": {
+      "$code": {
+        ".read": "$code.length == 6",
+        ".write": "$code.length == 6"
+      }
+    }
+  }
+}

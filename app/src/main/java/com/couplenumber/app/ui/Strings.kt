@@ -1,0 +1,363 @@
+package com.couplenumber.app.ui
+
+import androidx.compose.runtime.staticCompositionLocalOf
+
+/** Languages the app can show. [label] is always written in its own language. */
+enum class Lang(val code: String, val label: String) {
+    EN("en", "English"),
+    MY("my", "မြန်မာ");
+
+    companion object {
+        fun fromCode(code: String?): Lang = entries.firstOrNull { it.code == code } ?: EN
+    }
+}
+
+/** Every piece of text the player can see. One implementation per language. */
+interface Strings {
+    // ---- Home
+    val appTitle: String
+    val tagline: String
+    val profileTitle: String
+    val nameLabel: String
+    val tapPictureHint: String
+    val createRoomTitle: String
+    fun digitsQuestion(min: Int, max: Int): String
+    val timePerTurn: String
+    val noLimit: String
+    fun secondsShort(n: Int): String
+    val timeoutHint: String
+    val createRoomButton: String
+    val joinRoomTitle: String
+    val inviteReceived: String
+    val roomCodeLabel: String
+    val joinButton: String
+    val connecting: String
+    val connectingRoom: String
+    val cancel: String
+
+    // ---- Lobby / invite
+    val roomReady: String
+    val roomCodeCaps: String
+    fun digitNumbers(n: Int): String
+    val sendInviteLink: String
+    val copyRoomCode: String
+    val codeCopied: String
+    val waitingPartnerJoin: String
+    fun joiningRoom(host: String): String
+    fun shareText(host: String, code: String, link: String): String
+    val shareChooserTitle: String
+
+    // ---- Setup
+    val chooseSecret: String
+    fun pickDigits(n: Int, example: String, partner: String): String
+    val setButton: String
+    val numberLocked: String
+    val hide: String
+    val show: String
+    val showMyNumber: String
+    fun waitingPartnerNumber(partner: String): String
+
+    // ---- Game
+    val myNumber: String
+    val guessButton: String
+    val yourTurn: String
+    fun partnerTurn(name: String): String
+    val noGuessesYet: String
+    val youShort: String
+    fun correctCount(n: Int): String
+    val youLabel: String
+    val partnerLabel: String
+
+    // ---- Result
+    val nobody: String
+    val youWin: String
+    fun partnerWins(name: String): String
+    fun crackedIn(tries: Int): String
+    fun scoreLine(mine: Int, theirs: Int, partner: String): String
+    fun numberOf(name: String, isYou: Boolean): String
+    fun partnerLeftNotice(name: String): String
+    val playAgain: String
+    val leaveRoom: String
+
+    // ---- Room chrome
+    val offlineBanner: String
+    fun roomTitle(code: String, digits: Int, timeSec: Int): String
+    val leave: String
+    val leaveDialogTitle: String
+    val leaveDialogText: String
+    val stay: String
+    fun partnerLeftTitle(name: String): String
+    val partnerLeftText: String
+    val backToStart: String
+
+    // ---- Chat
+    fun chatWith(name: String): String
+    val close: String
+    val sayHi: String
+    val messageHint: String
+    val send: String
+
+    // ---- Avatar picker
+    val choosePicture: String
+    val done: String
+
+    // ---- Messages / errors
+    val msgLeaveFirst: String
+    val msgEnterName: String
+    val msgEnterCode: String
+    val msgRoomGone: String
+    fun msgLostAccess(detail: String): String
+    fun msgPartnerRanOut(name: String): String
+    val msgYourSkipped: String
+    val msgNoResponse: String
+    val msgSomethingWrong: String
+    val msgSendFailed: String
+    val errCreateFailed: String
+    fun errRoomNotFound(code: String): String
+    val errRoomFullOrStarted: String
+    val errRoomFull: String
+    val errPartnerNoNumber: String
+
+    // ---- Setup-needed screen
+    val firebaseTitle: String
+    val firebaseBody: String
+
+    companion object {
+        fun of(lang: Lang): Strings = if (lang == Lang.MY) BurmeseStrings else EnglishStrings
+    }
+}
+
+val LocalStrings = staticCompositionLocalOf<Strings> { EnglishStrings }
+
+// =====================================================================  ENGLISH
+
+object EnglishStrings : Strings {
+    override val appTitle = "Couple Number"
+    override val tagline = "Guess your partner's secret number, wherever you are."
+    override val profileTitle = "Your profile"
+    override val nameLabel = "Name"
+    override val tapPictureHint = "Tap the picture to change it."
+    override val createRoomTitle = "Create a room"
+    override fun digitsQuestion(min: Int, max: Int) = "How many digits will you play with? ($min–$max)"
+    override val timePerTurn = "Time per turn"
+    override val noLimit = "No limit"
+    override fun secondsShort(n: Int) = "${n}s"
+    override val timeoutHint = "If time runs out, the turn is skipped."
+    override val createRoomButton = "Create room & invite partner"
+    override val joinRoomTitle = "Join a room"
+    override val inviteReceived = "Invite link received! Enter your name above and tap Join."
+    override val roomCodeLabel = "Room code (or paste invite link)"
+    override val joinButton = "Join"
+    override val connecting = "Connecting…"
+    override val connectingRoom = "Connecting to the room…"
+    override val cancel = "Cancel"
+
+    override val roomReady = "Room ready!"
+    override val roomCodeCaps = "ROOM CODE"
+    override fun digitNumbers(n: Int) = "$n-digit numbers"
+    override val sendInviteLink = "Send invite link"
+    override val copyRoomCode = "Copy room code"
+    override val codeCopied = "Code copied ✓"
+    override val waitingPartnerJoin = "Waiting for your partner to join…"
+    override fun joiningRoom(host: String) = "Joining $host's room…"
+    override fun shareText(host: String, code: String, link: String) =
+        "💕 $host invited you to play Couple Number!\n" +
+            "Room code: $code\n" +
+            "Open this link to join: $link\n" +
+            "(If the link doesn't open, open the app and type the room code.)"
+    override val shareChooserTitle = "Invite your partner"
+
+    override val chooseSecret = "Choose your secret number"
+    override fun pickDigits(n: Int, example: String, partner: String) =
+        "Pick $n digits (0–9). Digits can repeat, e.g. $example. $partner will try to guess it."
+    override val setButton = "Set"
+    override val numberLocked = "Your number is locked in 🔒"
+    override val hide = "Hide"
+    override val show = "Show"
+    override val showMyNumber = "Show my number"
+    override fun waitingPartnerNumber(partner: String) = "Waiting for $partner to choose their number…"
+
+    override val myNumber = "My number"
+    override val guessButton = "Guess"
+    override val yourTurn = "Your turn!"
+    override fun partnerTurn(name: String) = "$name's turn"
+    override val noGuessesYet = "No guesses yet."
+    override val youShort = "You"
+    override fun correctCount(n: Int) = "$n correct"
+    override val youLabel = "You"
+    override val partnerLabel = "Partner"
+
+    override val nobody = "Nobody"
+    override val youWin = "🎉 You win!"
+    override fun partnerWins(name: String) = "$name wins! 💘"
+    override fun crackedIn(tries: Int) =
+        "Cracked the number in $tries ${if (tries == 1) "guess" else "guesses"}"
+    override fun scoreLine(mine: Int, theirs: Int, partner: String) = "Score:  You $mine – $theirs $partner"
+    override fun numberOf(name: String, isYou: Boolean) =
+        if (isYou) "$name (you)'s number" else "$name's number"
+    override fun partnerLeftNotice(name: String) = "$name has left the room."
+    override val playAgain = "Play again"
+    override val leaveRoom = "Leave room"
+
+    override val offlineBanner = "You're offline – reconnecting…"
+    override fun roomTitle(code: String, digits: Int, timeSec: Int) =
+        "Room $code · $digits digits" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override val leave = "Leave"
+    override val leaveDialogTitle = "Leave this room?"
+    override val leaveDialogText = "The current game will end for you."
+    override val stay = "Stay"
+    override fun partnerLeftTitle(name: String) = "$name left the room"
+    override val partnerLeftText =
+        "The game can't continue. Go back to the start screen to create or join a new room."
+    override val backToStart = "Back to start"
+
+    override fun chatWith(name: String) = "Chat with $name"
+    override val close = "Close"
+    override val sayHi = "Say hi! 💕"
+    override val messageHint = "Message"
+    override val send = "Send"
+
+    override val choosePicture = "Choose your picture"
+    override val done = "Done"
+
+    override val msgLeaveFirst = "Leave your current room first to join a new one."
+    override val msgEnterName = "Please enter your name first."
+    override val msgEnterCode = "Enter the 6-character room code."
+    override val msgRoomGone = "This room no longer exists."
+    override fun msgLostAccess(detail: String) = "Lost access to the room: $detail"
+    override fun msgPartnerRanOut(name: String) = "$name ran out of time. Your turn!"
+    override val msgYourSkipped = "Time's up! Your turn was skipped."
+    override val msgNoResponse = "No response. Check your internet connection and try again."
+    override val msgSomethingWrong = "Something went wrong."
+    override val msgSendFailed = "Could not send the message."
+    override val errCreateFailed = "Could not create a room. Please try again."
+    override fun errRoomNotFound(code: String) = "Room $code was not found. Check the code."
+    override val errRoomFullOrStarted = "That room is already full or has started."
+    override val errRoomFull = "That room is already full."
+    override val errPartnerNoNumber = "Your partner hasn't chosen a number yet."
+
+    override val firebaseTitle = "Firebase is not set up yet"
+    override val firebaseBody =
+        "Online play needs your own free Firebase project.\n\n" +
+            "1. Create a Firebase project and add an Android app with the package name com.couplenumber.app.\n" +
+            "2. Download google-services.json and put it in the project's app/ folder.\n" +
+            "3. Create a Realtime Database and paste the rules from database.rules.json.\n" +
+            "4. Rebuild and run the app again.\n\n" +
+            "See README.md for the full steps."
+}
+
+// =====================================================================  မြန်မာ
+
+object BurmeseStrings : Strings {
+    override val appTitle = "Couple Number"
+    override val tagline = "ဘယ်နေရာမှာပဲရှိရှိ ချစ်သူရဲ့ လျှို့ဝှက်နံပါတ်ကို မှန်းကြည့်ပါ။"
+    override val profileTitle = "ကိုယ်ရေးအချက်အလက်"
+    override val nameLabel = "နာမည်"
+    override val tapPictureHint = "ပုံကို နှိပ်ပြီး ပြောင်းနိုင်ပါတယ်။"
+    override val createRoomTitle = "အခန်း ဖန်တီးမယ်"
+    override fun digitsQuestion(min: Int, max: Int) = "နံပါတ် ဘယ်နှလုံးနဲ့ ကစားမလဲ? ($min–$max)"
+    override val timePerTurn = "တစ်လှည့်စီအတွက် အချိန်"
+    override val noLimit = "အချိန်မကန့်သတ်"
+    override fun secondsShort(n: Int) = "$n စက္ကန့်"
+    override val timeoutHint = "အချိန်ကုန်သွားရင် အလှည့်ကို ကျော်သွားပါမယ်။"
+    override val createRoomButton = "အခန်းဖန်တီးပြီး ချစ်သူကို ဖိတ်မယ်"
+    override val joinRoomTitle = "အခန်းထဲ ဝင်မယ်"
+    override val inviteReceived = "ဖိတ်လင့်ခ် ရပါပြီ! အပေါ်မှာ နာမည်ထည့်ပြီး \"ဝင်မယ်\" ကို နှိပ်ပါ။"
+    override val roomCodeLabel = "အခန်းကုဒ် (သို့) ဖိတ်လင့်ခ် paste လုပ်ပါ"
+    override val joinButton = "ဝင်မယ်"
+    override val connecting = "ချိတ်ဆက်နေပါတယ်…"
+    override val connectingRoom = "အခန်းနဲ့ ချိတ်ဆက်နေပါတယ်…"
+    override val cancel = "မလုပ်တော့ပါ"
+
+    override val roomReady = "အခန်း အဆင်သင့်ပါပြီ!"
+    override val roomCodeCaps = "အခန်းကုဒ်"
+    override fun digitNumbers(n: Int) = "$n လုံးပါ နံပါတ်"
+    override val sendInviteLink = "ဖိတ်လင့်ခ် ပို့မယ်"
+    override val copyRoomCode = "ကုဒ် ကူးယူမယ်"
+    override val codeCopied = "ကူးယူပြီးပါပြီ ✓"
+    override val waitingPartnerJoin = "ချစ်သူ ဝင်လာဖို့ စောင့်နေပါတယ်…"
+    override fun joiningRoom(host: String) = "$host ရဲ့ အခန်းထဲ ဝင်နေပါတယ်…"
+    override fun shareText(host: String, code: String, link: String) =
+        "💕 $host က Couple Number ကစားဖို့ ခေါ်နေပါတယ်!\n" +
+            "အခန်းကုဒ်: $code\n" +
+            "ဒီလင့်ခ်ကို နှိပ်ပြီး ဝင်ပါ: $link\n" +
+            "(လင့်ခ်မပွင့်ရင် app ကိုဖွင့်ပြီး အခန်းကုဒ်ကို ရိုက်ထည့်ပါ။)"
+    override val shareChooserTitle = "ချစ်သူကို ဖိတ်ပါ"
+
+    override val chooseSecret = "ကိုယ့်လျှို့ဝှက်နံပါတ်ကို ရွေးပါ"
+    override fun pickDigits(n: Int, example: String, partner: String) =
+        "$n လုံး (0–9) ရွေးပါ။ ထပ်လို့ရပါတယ် (ဥပမာ $example)။ $partner က မှန်းရပါမယ်။"
+    override val setButton = "သတ်မှတ်"
+    override val numberLocked = "နံပါတ် သတ်မှတ်ပြီးပါပြီ 🔒"
+    override val hide = "ဖျောက်"
+    override val show = "ပြ"
+    override val showMyNumber = "ကိုယ့်နံပါတ် ကြည့်မယ်"
+    override fun waitingPartnerNumber(partner: String) = "$partner က နံပါတ်သတ်မှတ်ဖို့ စောင့်နေပါတယ်…"
+
+    override val myNumber = "ကိုယ့်နံပါတ်"
+    override val guessButton = "မှန်း"
+    override val yourTurn = "ကိုယ့်အလှည့်!"
+    override fun partnerTurn(name: String) = "$name ရဲ့ အလှည့်"
+    override val noGuessesYet = "မှန်းထားတာ မရှိသေးပါဘူး။"
+    override val youShort = "ကိုယ်"
+    override fun correctCount(n: Int) = "$n ခု မှန်တယ်"
+    override val youLabel = "ကိုယ်"
+    override val partnerLabel = "ချစ်သူ"
+
+    override val nobody = "ဘယ်သူမှ"
+    override val youWin = "🎉 နိုင်ပါပြီ!"
+    override fun partnerWins(name: String) = "$name နိုင်ပါတယ်! 💘"
+    override fun crackedIn(tries: Int) = "$tries ကြိမ်မှန်းပြီး မှန်သွားပါတယ်"
+    override fun scoreLine(mine: Int, theirs: Int, partner: String) = "ရမှတ်:  ကိုယ် $mine – $theirs $partner"
+    override fun numberOf(name: String, isYou: Boolean) =
+        if (isYou) "$name (ကိုယ်) ရဲ့ နံပါတ်" else "$name ရဲ့ နံပါတ်"
+    override fun partnerLeftNotice(name: String) = "$name က အခန်းကနေ ထွက်သွားပါပြီ။"
+    override val playAgain = "ထပ်ကစားမယ်"
+    override val leaveRoom = "အခန်းက ထွက်မယ်"
+
+    override val offlineBanner = "အင်တာနက်ပြတ်နေပါတယ် – ပြန်ချိတ်နေပါတယ်…"
+    override fun roomTitle(code: String, digits: Int, timeSec: Int) =
+        "အခန်း $code · $digits လုံး" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override val leave = "ထွက်မယ်"
+    override val leaveDialogTitle = "ဒီအခန်းက ထွက်မလား?"
+    override val leaveDialogText = "လက်ရှိကစားနေတဲ့ ဂိမ်း ပြီးဆုံးသွားပါမယ်။"
+    override val stay = "ဆက်နေမယ်"
+    override fun partnerLeftTitle(name: String) = "$name က အခန်းကနေ ထွက်သွားပါပြီ"
+    override val partnerLeftText =
+        "ဂိမ်းဆက်မကစားနိုင်တော့ပါဘူး။ အစပြန်သွားပြီး အခန်းအသစ် ဖန်တီးပါ (သို့) ဝင်ပါ။"
+    override val backToStart = "အစသို့ ပြန်သွားမယ်"
+
+    override fun chatWith(name: String) = "$name နဲ့ စကားပြောမယ်"
+    override val close = "ပိတ်မယ်"
+    override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
+    override val messageHint = "စာရိုက်ပါ"
+    override val send = "ပို့မယ်"
+
+    override val choosePicture = "ပုံရွေးပါ"
+    override val done = "ပြီးပြီ"
+
+    override val msgLeaveFirst = "အခန်းအသစ်ထဲ ဝင်ဖို့ လက်ရှိအခန်းကနေ အရင်ထွက်ပါ။"
+    override val msgEnterName = "နာမည်ကို အရင်ထည့်ပါ။"
+    override val msgEnterCode = "အခန်းကုဒ် ၆ လုံး ထည့်ပါ။"
+    override val msgRoomGone = "ဒီအခန်း မရှိတော့ပါဘူး။"
+    override fun msgLostAccess(detail: String) = "အခန်းကို ဆက်ချိတ်လို့မရတော့ပါဘူး: $detail"
+    override fun msgPartnerRanOut(name: String) = "$name အချိန်ကုန်သွားပါပြီ။ ကိုယ့်အလှည့်!"
+    override val msgYourSkipped = "အချိန်ကုန်ပါပြီ! ကိုယ့်အလှည့် ကျော်သွားပါတယ်။"
+    override val msgNoResponse = "တုံ့ပြန်မှုမရှိပါဘူး။ အင်တာနက်ကို စစ်ပြီး ထပ်ကြိုးစားပါ။"
+    override val msgSomethingWrong = "တစ်ခုခု မှားသွားပါတယ်။"
+    override val msgSendFailed = "စာမပို့နိုင်ပါဘူး။"
+    override val errCreateFailed = "အခန်း မဖန်တီးနိုင်ပါဘူး။ ထပ်ကြိုးစားပါ။"
+    override fun errRoomNotFound(code: String) = "အခန်း $code ကို မတွေ့ပါဘူး။ ကုဒ်ကို စစ်ပါ။"
+    override val errRoomFullOrStarted = "ဒီအခန်း ပြည့်သွားပြီ (သို့) ဂိမ်းစပြီးသွားပါပြီ။"
+    override val errRoomFull = "ဒီအခန်း ပြည့်သွားပါပြီ။"
+    override val errPartnerNoNumber = "ချစ်သူက နံပါတ် မသတ်မှတ်ရသေးပါဘူး။"
+
+    override val firebaseTitle = "Firebase မသတ်မှတ်ရသေးပါဘူး"
+    override val firebaseBody =
+        "အွန်လိုင်းကစားဖို့ ကိုယ်ပိုင် Firebase project (အခမဲ့) လိုပါတယ်။\n\n" +
+            "1. Firebase project ဖန်တီးပြီး package name com.couplenumber.app နဲ့ Android app ထည့်ပါ။\n" +
+            "2. google-services.json ကို download လုပ်ပြီး project ရဲ့ app/ folder ထဲ ထည့်ပါ။\n" +
+            "3. Realtime Database ဖန်တီးပြီး database.rules.json ထဲက rules ကို paste လုပ်ပါ။\n" +
+            "4. App ကို ပြန် build လုပ်ပြီး run ပါ။\n\n" +
+            "အသေးစိတ်ကို README.md မှာ ကြည့်ပါ။"
+}

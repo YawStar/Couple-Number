@@ -1,0 +1,358 @@
+package com.couplenumber.app.data
+
+import com.couplenumber.app.model.ChatMessage
+import com.couplenumber.app.model.GameRules
+import com.couplenumber.app.model.Guess
+import com.couplenumber.app.model.Phase
+import com.couplenumber.app.model.Role
+import com.couplenumber.app.model.Room
+import com.couplenumber.app.model.RoomCodes
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.MutableData
+import com.google.firebase.database.ServerValue
+import com.google.firebase.database.Transaction
+import com.google.firebase.database.ValueEventListener
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.tasks.await
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** A problem we want to show to the player in plain words. */
+class GameError(val kind: Kind, val detail: String? = null) : Exception(kind.name) {
+    enum class Kind { CREATE_FAILED, ROOM_NOT_FOUND, ROOM_FULL_OR_STARTED, ROOM_FULL, PARTNER_NO_NUMBER, SEND_FAILED }
+}
+
+/**
+ * All online logic. The "room" is one node in Firebase Realtime Database:
+ *
+ * rooms/{code}
+ *   digits: 3..10
+ *   status: waiting | setup | playing | finished
+ *   starter: host | guest         (who guesses first this round)
+ *   players/host, players/guest   (names)
+ *   avatars/host, avatars/guest   (profile picture index 0..19)
+ *   secrets/host, secrets/guest   (each player's secret number)
+ *   timeLimit: seconds per turn (0 = none)
+ *   turn: host | guest
+ *   turnStartedAt: server-clock ms when the turn began
+ *   winner: host | guest
+ *   wins/host, wins/guest: games won in this room (kept across rematches)
+ *   left/host, left/guest: true
+ *   guesses/{pushId}: { by, guess, correct }
+ *   chat/{pushId}: { by, text, emoji }
+ */
+class GameRepository {
+    private val db = FirebaseDatabase.getInstance()
+
+    @Volatile
+    private var serverOffsetMs: Long = 0L
+
+    init {
+        // Difference between this phone's clock and the Firebase server clock.
+        db.getReference(".info/serverTimeOffset").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                serverOffsetMs = (snapshot.value as? Number)?.toLong() ?: 0L
+            }
+
+            override fun onCancelled(error: DatabaseError) = Unit
+        })
+    }
+
+    /** Best estimate of the server clock in ms. Both phones use it, so timers agree. */
+    fun serverNow(): Long = System.currentTimeMillis() + serverOffsetMs
+
+    private fun roomRef(code: String): DatabaseReference = db.reference.child("rooms").child(code)
+
+    // ---------------------------------------------------------------- observe
+
+    /** Emits the room every time it changes. Emits null if the room doesn't exist (anymore). */
+    fun observeRoom(code: String): Flow<Room?> = callbackFlow {
+        val ref = roomRef(code)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                trySend(snapshot.toRoom(code))
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                close(error.toException())
+            }
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
+    }
+
+    /** true while this phone is connected to the Firebase server. */
+    fun observeConnected(): Flow<Boolean> = callbackFlow {
+        val ref = db.getReference(".info/connected")
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                trySend(snapshot.value == true)
+            }
+
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
+    }
+
+    // ------------------------------------------------------------ room set-up
+
+    /** Creates a room and returns its 6-character code. */
+    suspend fun createRoom(hostName: String, hostAvatar: Int, digits: Int, timeLimitSec: Int): String {
+        require(digits in GameRules.MIN_DIGITS..GameRules.MAX_DIGITS)
+        repeat(5) {
+            val code = RoomCodes.generate()
+            val ref = roomRef(code)
+            if (!ref.get().await().exists()) {
+                ref.setValue(
+                    mapOf(
+                        "digits" to digits,
+                        "timeLimit" to timeLimitSec,
+                        "status" to Phase.WAITING.key,
+                        "starter" to Role.HOST.key,
+                        "players" to mapOf(Role.HOST.key to hostName),
+                        "avatars" to mapOf(Role.HOST.key to hostAvatar),
+                        "createdAt" to ServerValue.TIMESTAMP,
+                    )
+                ).await()
+                return code
+            }
+        }
+        throw GameError(GameError.Kind.CREATE_FAILED)
+    }
+
+    /** Joins as the guest. Throws [GameError] if the room doesn't exist or is taken. */
+    suspend fun joinRoom(code: String, guestName: String, guestAvatar: Int) {
+        val ref = roomRef(code)
+        val snapshot = ref.get().await()
+        if (!snapshot.exists()) throw GameError(GameError.Kind.ROOM_NOT_FOUND, code)
+        if (Phase.fromKey(snapshot.child("status").value as? String) != Phase.WAITING) {
+            throw GameError(GameError.Kind.ROOM_FULL_OR_STARTED)
+        }
+        if (!claimGuestSlot(ref, guestName)) {
+            throw GameError(GameError.Kind.ROOM_FULL)
+        }
+        ref.updateChildren(
+            mapOf(
+                "avatars/guest" to guestAvatar,
+                "status" to Phase.SETUP.key,
+            )
+        ).await()
+    }
+
+    /** Atomically takes the guest seat so two people can't join the same room. */
+    private suspend fun claimGuestSlot(ref: DatabaseReference, name: String): Boolean =
+        suspendCancellableCoroutine { cont ->
+            ref.child("players").child(Role.GUEST.key)
+                .runTransaction(object : Transaction.Handler {
+                    override fun doTransaction(currentData: MutableData): Transaction.Result {
+                        if (currentData.value != null) return Transaction.abort()
+                        currentData.value = name
+                        return Transaction.success(currentData)
+                    }
+
+                    override fun onComplete(
+                        error: DatabaseError?,
+                        committed: Boolean,
+                        currentData: DataSnapshot?,
+                    ) {
+                        if (!cont.isActive) return
+                        if (error != null) cont.resumeWithException(error.toException())
+                        else cont.resume(committed)
+                    }
+                })
+        }
+
+    // ---------------------------------------------------------------- playing
+
+    /**
+     * Saves my secret number. If the partner already chose theirs, the game starts.
+     */
+    suspend fun submitSecret(
+        code: String,
+        role: Role,
+        secret: String,
+        partnerHasSecret: Boolean,
+        starter: Role,
+    ) {
+        val updates = hashMapOf<String, Any?>("secrets/${role.key}" to secret)
+        if (partnerHasSecret) {
+            updates["status"] = Phase.PLAYING.key
+            updates["turn"] = starter.key
+            updates["turnStartedAt"] = serverNow()
+        }
+        roomRef(code).updateChildren(updates).await()
+    }
+
+    /** Safety net if both players saved their secret at the exact same moment. */
+    suspend fun startPlaying(code: String, starter: Role) {
+        roomRef(code).updateChildren(
+            mapOf(
+                "status" to Phase.PLAYING.key,
+                "turn" to starter.key,
+                "turnStartedAt" to serverNow(),
+            )
+        ).await()
+    }
+
+    /**
+     * Checks [guess] against the partner's secret, stores the result, and passes the turn.
+     * If every digit is right, the guesser wins.
+     */
+    suspend fun submitGuess(room: Room, role: Role, guess: String) {
+        val secret = room.secretOf(role.other)
+            ?: throw GameError(GameError.Kind.PARTNER_NO_NUMBER)
+        val correct = GameRules.countCorrect(secret, guess)
+        val ref = roomRef(room.code)
+        val key = ref.child("guesses").push().key ?: throw GameError(GameError.Kind.SEND_FAILED)
+
+        val updates = hashMapOf<String, Any?>(
+            "guesses/$key" to mapOf(
+                "by" to role.key,
+                "guess" to guess,
+                "correct" to correct,
+            )
+        )
+        if (correct == room.digits) {
+            updates["status"] = Phase.FINISHED.key
+            updates["winner"] = role.key
+            updates["wins/${role.key}"] = room.winsOf(role) + 1
+            updates["turn"] = null
+        } else {
+            updates["turn"] = role.other.key
+            updates["turnStartedAt"] = serverNow()
+        }
+        ref.updateChildren(updates).await()
+    }
+
+    /** Starts a new round in the same room; the other player guesses first. */
+    suspend fun rematch(code: String, newStarter: Role) {
+        roomRef(code).updateChildren(
+            hashMapOf<String, Any?>(
+                "status" to Phase.SETUP.key,
+                "starter" to newStarter.key,
+                "secrets" to null,
+                "guesses" to null,
+                "winner" to null,
+                "turn" to null,
+                "turnStartedAt" to null,
+            )
+        ).await()
+    }
+
+    /**
+     * Passes the turn because time ran out. It only applies if it is STILL [expectedTurn]'s
+     * turn and the timer hasn't been restarted since, so it is safe for both phones to try.
+     */
+    suspend fun skipTurn(code: String, expectedTurn: Role, expectedStartedAt: Long) {
+        val newStart = serverNow()
+        suspendCancellableCoroutine<Unit> { cont ->
+            roomRef(code).runTransaction(object : Transaction.Handler {
+                override fun doTransaction(currentData: MutableData): Transaction.Result {
+                    val status = currentData.child("status").value as? String
+                    val turn = currentData.child("turn").value as? String
+                    val started = (currentData.child("turnStartedAt").value as? Number)?.toLong()
+                    if (status != Phase.PLAYING.key ||
+                        turn != expectedTurn.key ||
+                        started != expectedStartedAt
+                    ) {
+                        return Transaction.abort()
+                    }
+                    currentData.child("turn").value = expectedTurn.other.key
+                    currentData.child("turnStartedAt").value = newStart
+                    return Transaction.success(currentData)
+                }
+
+                override fun onComplete(
+                    error: DatabaseError?,
+                    committed: Boolean,
+                    currentData: DataSnapshot?,
+                ) {
+                    if (!cont.isActive) return
+                    if (error != null) cont.resumeWithException(error.toException())
+                    else cont.resume(Unit)
+                }
+            })
+        }
+    }
+
+    // ------------------------------------------------------------------- chat
+
+    suspend fun sendChat(code: String, role: Role, text: String, isEmoji: Boolean) {
+        roomRef(code).child("chat").push().setValue(
+            mapOf(
+                "by" to role.key,
+                "text" to text,
+                "emoji" to isEmoji,
+            )
+        ).await()
+    }
+
+    // ---------------------------------------------------------------- leaving
+
+    suspend fun markLeft(code: String, role: Role) {
+        roomRef(code).child("left").child(role.key).setValue(true).await()
+    }
+
+    suspend fun deleteRoom(code: String) {
+        roomRef(code).removeValue().await()
+    }
+}
+
+// ---------------------------------------------------------------- parsing
+
+private fun DataSnapshot.toRoom(code: String): Room? {
+    if (!exists()) return null
+    val digits = (child("digits").value as? Number)?.toInt() ?: return null
+
+    val guesses = child("guesses").children.mapNotNull { g ->
+        val by = Role.fromKey(g.child("by").value as? String) ?: return@mapNotNull null
+        val id = g.key ?: return@mapNotNull null
+        Guess(
+            id = id,
+            by = by,
+            guess = g.child("guess").value as? String ?: "",
+            correct = (g.child("correct").value as? Number)?.toInt() ?: 0,
+        )
+    }
+
+    val chat = child("chat").children.mapNotNull { m ->
+        val by = Role.fromKey(m.child("by").value as? String) ?: return@mapNotNull null
+        val id = m.key ?: return@mapNotNull null
+        ChatMessage(
+            id = id,
+            by = by,
+            text = m.child("text").value as? String ?: "",
+            isEmoji = m.child("emoji").value == true,
+        )
+    }.takeLast(100)
+
+    return Room(
+        code = code,
+        digits = digits,
+        phase = Phase.fromKey(child("status").value as? String),
+        hostName = child("players").child("host").value as? String ?: "Host",
+        guestName = child("players").child("guest").value as? String,
+        hostAvatar = (child("avatars").child("host").value as? Number)?.toInt() ?: 0,
+        guestAvatar = (child("avatars").child("guest").value as? Number)?.toInt() ?: 0,
+        hostSecret = child("secrets").child("host").value as? String,
+        guestSecret = child("secrets").child("guest").value as? String,
+        turn = Role.fromKey(child("turn").value as? String),
+        winner = Role.fromKey(child("winner").value as? String),
+        starter = Role.fromKey(child("starter").value as? String) ?: Role.HOST,
+        timeLimitSec = (child("timeLimit").value as? Number)?.toInt() ?: 0,
+        turnStartedAt = (child("turnStartedAt").value as? Number)?.toLong() ?: 0L,
+        hostWins = (child("wins").child("host").value as? Number)?.toInt() ?: 0,
+        guestWins = (child("wins").child("guest").value as? Number)?.toInt() ?: 0,
+        hostLeft = child("left").child("host").value == true,
+        guestLeft = child("left").child("guest").value == true,
+        guesses = guesses,
+        chat = chat,
+    )
+}

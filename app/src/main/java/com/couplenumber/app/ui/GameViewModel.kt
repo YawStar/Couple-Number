@@ -1,0 +1,438 @@
+package com.couplenumber.app.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.couplenumber.app.data.GameError
+import com.couplenumber.app.data.GameRepository
+import com.couplenumber.app.data.SessionStore
+import com.couplenumber.app.model.GameRules
+import com.couplenumber.app.model.Phase
+import com.couplenumber.app.model.Role
+import com.couplenumber.app.model.Room
+import com.couplenumber.app.model.RoomCodes
+import com.couplenumber.app.model.Session
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+
+data class UiState(
+    // Home screen inputs
+    val nameInput: String = "",
+    val avatarInput: Int = 0,
+    val lang: Lang = Lang.EN,
+    val timeLimitInput: Int = 30,
+
+    // Chat / reactions
+    val chatOpen: Boolean = false,
+    val emojiBarOpen: Boolean = false,
+    val unread: Int = 0,
+    val reaction: Reaction? = null,
+    val codeInput: String = "",
+    val digitCount: Int = 4,
+    val fromInvite: Boolean = false,
+
+    // Current game
+    val session: Session? = null,
+    val room: Room? = null,
+    val connected: Boolean = true,
+
+    // Number being typed (secret number or guess)
+    val input: String = "",
+
+    // UI helpers
+    val busy: Boolean = false,
+    val message: String? = null,
+)
+
+@OptIn(FlowPreview::class)
+class GameViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val repo = GameRepository()
+    private val store = SessionStore(app)
+
+    /** Text in the language currently chosen. */
+    private val txt: Strings get() = Strings.of(_state.value.lang)
+
+    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar, timeLimitInput = store.timeLimit, lang = Lang.fromCode(store.language)))
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private var observeJob: Job? = null
+    private var startingGame = false
+    private var timerJob: Job? = null
+    private var chatInitialized = false
+    private var seenChatId: String? = null
+    private var timerKey: Triple<String, Role?, Long>? = null
+
+    init {
+        // Resume the last room if the app was closed in the middle of a game.
+        store.loadSession()?.let { startObserving(it) }
+
+        // Only report "offline" if we've been disconnected for a few seconds.
+        viewModelScope.launch {
+            repo.observeConnected()
+                .debounce { connected -> if (connected) 0L else 3_000L }
+                .collect { connected -> _state.update { it.copy(connected = connected) } }
+        }
+    }
+
+    // ------------------------------------------------------------ home inputs
+
+    fun onNameChange(value: String) {
+        val name = value.take(16)
+        store.name = name
+        _state.update { it.copy(nameInput = name) }
+    }
+
+    fun onTimeLimitChange(seconds: Int) {
+        store.timeLimit = seconds
+        _state.update { it.copy(timeLimitInput = seconds) }
+    }
+
+    /** Server-clock estimate (ms), used by the on-screen countdown. */
+    fun serverNow(): Long = repo.serverNow()
+
+    // ------------------------------------------------------------ chat
+
+    fun openChat() = _state.update { it.copy(chatOpen = true, emojiBarOpen = false, unread = 0) }
+
+    fun closeChat() = _state.update { it.copy(chatOpen = false) }
+
+    fun toggleEmojiBar() = _state.update { it.copy(emojiBarOpen = !it.emojiBarOpen, chatOpen = false) }
+
+    fun sendText(text: String) = sendChat(text.trim().take(200), isEmoji = false)
+
+    fun sendEmoji(emoji: String) {
+        _state.update { it.copy(emojiBarOpen = false) }
+        sendChat(emoji, isEmoji = true)
+    }
+
+    private fun sendChat(text: String, isEmoji: Boolean) {
+        if (text.isEmpty()) return
+        val role = _state.value.session?.role ?: return
+        val code = _state.value.session?.code ?: return
+        viewModelScope.launch {
+            try {
+                withTimeout(10_000) { repo.sendChat(code, role, text, isEmoji) }
+            } catch (e: CancellationException) {
+                // timed out: the message stays queued and is sent when we're back online
+            } catch (e: Exception) {
+                post(txt.msgSendFailed)
+            }
+        }
+    }
+
+    /** Looks for chat lines we haven't seen yet: counts unread text and triggers emoji animations. */
+    private fun handleChat(room: Room, session: Session) {
+        val msgs = room.chat
+        if (!chatInitialized) {
+            chatInitialized = true
+            seenChatId = msgs.lastOrNull()?.id
+            return
+        }
+        val lastSeen = seenChatId?.let { id -> msgs.indexOfLast { it.id == id } } ?: -1
+        val fresh = msgs.drop(lastSeen + 1)
+        if (fresh.isEmpty()) return
+        seenChatId = msgs.last().id
+
+        val newText = fresh.count { it.by != session.role && !it.isEmoji }
+        val emoji = fresh.lastOrNull { it.isEmoji }
+        _state.update {
+            it.copy(
+                unread = if (it.chatOpen) 0 else it.unread + newText,
+                reaction = emoji?.let { e -> Reaction(e.text, (it.reaction?.tick ?: 0) + 1) } ?: it.reaction,
+            )
+        }
+    }
+
+    fun onLanguageChange(lang: Lang) {
+        store.language = lang.code
+        _state.update { it.copy(lang = lang) }
+    }
+
+    fun onAvatarChange(index: Int) {
+        store.avatar = index
+        _state.update { it.copy(avatarInput = index) }
+    }
+
+    fun onCodeChange(value: String) =
+        _state.update { it.copy(codeInput = RoomCodes.normalize(value), fromInvite = false) }
+
+    fun onDigitCountChange(value: Int) = _state.update {
+        it.copy(digitCount = value.coerceIn(GameRules.MIN_DIGITS, GameRules.MAX_DIGITS))
+    }
+
+    /** Called when the app is opened from an invite link. */
+    fun onInviteLink(code: String) {
+        val session = _state.value.session
+        if (session != null) {
+            if (session.code != code) post(txt.msgLeaveFirst)
+            return
+        }
+        _state.update { it.copy(codeInput = code, fromInvite = true) }
+    }
+
+    fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    // ------------------------------------------------------------ create/join
+
+    fun createRoom() {
+        val s = _state.value
+        val name = s.nameInput.trim()
+        if (name.isEmpty()) return post(txt.msgEnterName)
+        launchBusy {
+            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput)
+            store.name = name
+            val session = Session(code, Role.HOST)
+            store.saveSession(session)
+            startObserving(session)
+        }
+    }
+
+    fun joinRoom() {
+        val s = _state.value
+        val name = s.nameInput.trim()
+        if (name.isEmpty()) return post(txt.msgEnterName)
+        if (s.codeInput.length != RoomCodes.LENGTH) return post(txt.msgEnterCode)
+        launchBusy {
+            repo.joinRoom(s.codeInput, name, s.avatarInput)
+            store.name = name
+            val session = Session(s.codeInput, Role.GUEST)
+            store.saveSession(session)
+            startObserving(session)
+        }
+    }
+
+    // --------------------------------------------------------------- numpad
+
+    fun onDigit(c: Char) {
+        _state.update { st ->
+            val max = st.room?.digits ?: return@update st
+            if (st.input.length < max) st.copy(input = st.input + c) else st
+        }
+    }
+
+    fun onBackspace() = _state.update { it.copy(input = it.input.dropLast(1)) }
+
+    // ---------------------------------------------------------------- game
+
+    fun submitSecret() {
+        val s = _state.value
+        val room = s.room ?: return
+        val role = s.session?.role ?: return
+        if (room.phase != Phase.SETUP || room.secretOf(role) != null) return
+        if (!GameRules.isValidNumber(s.input, room.digits)) return
+
+        launchBusy {
+            repo.submitSecret(
+                code = room.code,
+                role = role,
+                secret = s.input,
+                partnerHasSecret = room.secretOf(role.other) != null,
+                starter = room.starter,
+            )
+            _state.update { it.copy(input = "") }
+        }
+    }
+
+    fun submitGuess() {
+        val s = _state.value
+        val room = s.room ?: return
+        val role = s.session?.role ?: return
+        if (room.phase != Phase.PLAYING || room.turn != role) return
+        if (!GameRules.isValidNumber(s.input, room.digits)) return
+
+        launchBusy {
+            repo.submitGuess(room, role, s.input)
+            _state.update { it.copy(input = "") }
+        }
+    }
+
+    fun playAgain() {
+        val room = _state.value.room ?: return
+        if (room.phase != Phase.FINISHED) return
+        launchBusy {
+            repo.rematch(room.code, room.starter.other)
+            _state.update { it.copy(input = "") }
+        }
+    }
+
+    fun leaveRoom() {
+        val s = _state.value
+        val session = s.session ?: return
+        val room = s.room
+        closeSession(null)
+
+        viewModelScope.launch {
+            try {
+                withTimeout(8_000) {
+                    val lastOneOut = room == null ||
+                        room.partnerLeft(session.role) ||
+                        (session.role == Role.HOST && room.phase == Phase.WAITING)
+                    if (lastOneOut) repo.deleteRoom(session.code)
+                    else repo.markLeft(session.code, session.role)
+                }
+            } catch (e: CancellationException) {
+                // timed out or cancelled: nothing more to do
+            } catch (e: Exception) {
+                // best effort only
+            }
+        }
+    }
+
+    // -------------------------------------------------------------- internals
+
+    private fun startObserving(session: Session) {
+        observeJob?.cancel()
+        chatInitialized = false
+        seenChatId = null
+        _state.update {
+            it.copy(
+                session = session, room = null, input = "",
+                chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
+            )
+        }
+
+        observeJob = viewModelScope.launch {
+            try {
+                repo.observeRoom(session.code).collect { room ->
+                    if (room == null) {
+                        closeSession(txt.msgRoomGone)
+                    } else {
+                        val previous = _state.value.room
+                        _state.update { it.copy(room = room) }
+                        announceSkippedTurn(previous, room, session)
+                        handleChat(room, session)
+                        maybeStartGame(room, session)
+                        scheduleTurnTimeout(room, session)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                closeSession(txt.msgLostAccess(e.message ?: "?"))
+            }
+        }
+    }
+
+    /** If both players saved a number but the status is still "setup", the host starts the game. */
+    private fun maybeStartGame(room: Room, session: Session) {
+        if (session.role != Role.HOST || startingGame) return
+        if (room.phase != Phase.SETUP || room.hostSecret == null || room.guestSecret == null) return
+        startingGame = true
+        viewModelScope.launch {
+            try {
+                repo.startPlaying(room.code, room.starter)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the next room update will try again
+            } finally {
+                startingGame = false
+            }
+        }
+    }
+
+    /** The turn changed without a new guess = somebody ran out of time. Tell both players. */
+    private fun announceSkippedTurn(previous: Room?, room: Room, session: Session) {
+        if (previous == null) return
+        if (previous.phase != Phase.PLAYING || room.phase != Phase.PLAYING) return
+        if (previous.turn == room.turn || previous.guesses.size != room.guesses.size) return
+        post(
+            if (room.turn == session.role) txt.msgPartnerRanOut(room.nameOf(session.role.other))
+            else txt.msgYourSkipped
+        )
+    }
+
+    /**
+     * Sets up one timer per turn. The player whose turn it is skips it at the deadline;
+     * the other phone waits 3 more seconds as a backup in case that phone is offline.
+     */
+    private fun scheduleTurnTimeout(room: Room, session: Session) {
+        val turn = room.turn
+        val active = room.phase == Phase.PLAYING &&
+            room.timeLimitSec > 0 && turn != null && room.turnStartedAt > 0
+        val key = if (active) Triple(room.code, turn, room.turnStartedAt) else null
+        if (key == timerKey) return
+        timerKey = key
+        timerJob?.cancel()
+        if (key == null || turn == null) return
+
+        timerJob = viewModelScope.launch {
+            val grace = if (turn == session.role) 0L else 3_000L
+            val wait = room.turnStartedAt + room.timeLimitSec * 1000L + grace - repo.serverNow()
+            if (wait > 0) delay(wait)
+
+            val current = _state.value.room ?: return@launch
+            if (current.phase != Phase.PLAYING ||
+                current.turn != turn ||
+                current.turnStartedAt != room.turnStartedAt
+            ) return@launch
+
+            try {
+                repo.skipTurn(room.code, turn, room.turnStartedAt)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // best effort; the other phone will try as well
+            }
+        }
+    }
+
+    private fun closeSession(message: String?) {
+        observeJob?.cancel()
+        observeJob = null
+        timerJob?.cancel()
+        timerJob = null
+        timerKey = null
+        store.clearSession()
+        _state.update {
+            it.copy(
+                session = null, room = null, input = "", codeInput = "", fromInvite = false,
+                chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
+                message = message ?: it.message,
+            )
+        }
+    }
+
+    private fun post(message: String) = _state.update { it.copy(message = message) }
+
+    private fun launchBusy(block: suspend () -> Unit) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                withTimeout(15_000) { block() }
+            } catch (e: GameError) {
+                post(e.localized(txt))
+            } catch (e: TimeoutCancellationException) {
+                post(txt.msgNoResponse)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                post(e.message ?: txt.msgSomethingWrong)
+            } finally {
+                _state.update { it.copy(busy = false) }
+            }
+        }
+    }
+}
+
+/** Turns a game error into text in the player's language. */
+private fun GameError.localized(s: Strings): String = when (kind) {
+    GameError.Kind.CREATE_FAILED -> s.errCreateFailed
+    GameError.Kind.ROOM_NOT_FOUND -> s.errRoomNotFound(detail.orEmpty())
+    GameError.Kind.ROOM_FULL_OR_STARTED -> s.errRoomFullOrStarted
+    GameError.Kind.ROOM_FULL -> s.errRoomFull
+    GameError.Kind.PARTNER_NO_NUMBER -> s.errPartnerNoNumber
+    GameError.Kind.SEND_FAILED -> s.msgSendFailed
+}

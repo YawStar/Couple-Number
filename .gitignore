@@ -1,0 +1,13 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/release/
+/app/build/
+/captures/
+.externalNativeBuild
+.cxx
+# Private Firebase config (don't publish it)
+/app/google-services.json
