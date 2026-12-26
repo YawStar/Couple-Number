@@ -30,7 +30,9 @@ import com.couplenumber.app.model.Role
 import com.couplenumber.app.model.Room
 
 private val MyTileColor = Color(0xFFD6336C)
-private val PartnerTileColor = Color(0xFF5B3FD6)
+private val PartnerTileColor = Color(0xFF0E9F8E) // teal
+private val HiddenTileColor = Color(0xFF3A3548) // dark grey (not yet picked)
+private val HiddenMarkColor = Color(0xFFB9B2CC)
 
 /** Playing screen of the "Lucky Tiles" mode. */
 @Composable
@@ -102,7 +104,7 @@ private fun TileGrid(
             val owner = room.picks[index]
             val color = when (owner) {
                 role -> MyTileColor
-                null -> MaterialTheme.colorScheme.secondaryContainer
+                null -> HiddenTileColor
                 else -> PartnerTileColor
             }
             Surface(
@@ -121,7 +123,7 @@ private fun TileGrid(
                         text = if (owner == null) "?" else ch.toString(),
                         fontSize = if (owner == null) 26.sp else 32.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (owner == null) MaterialTheme.colorScheme.onSecondaryContainer else Color.White,
+                        color = if (owner == null) HiddenMarkColor else Color.White,
                     )
                 }
             }
