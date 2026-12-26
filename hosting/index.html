@@ -15,6 +15,17 @@
     <div style="font-size:64px">💕</div>
     <h1>Couple Number</h1>
     <p>A number guessing game for two.<br>Ask your partner for an invite link!</p>
+    <p id="getapp" style="display:none">
+      <a id="download" href="#" style="color:#d6336c;font-weight:600">Download the app (APK)</a>
+    </p>
   </div>
+  <script>
+    // >>> Same GitHub release link as in join.html
+    var DOWNLOAD_URL = "https://github.com/YOUR-USER/YOUR-REPO/releases/latest/download/CoupleNumber.apk";
+    if (DOWNLOAD_URL.indexOf("YOUR-USER") === -1) {
+      document.getElementById("getapp").style.display = "block";
+      document.getElementById("download").href = DOWNLOAD_URL;
+    }
+  </script>
 </body>
 </html>

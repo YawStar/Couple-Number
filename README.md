@@ -109,3 +109,15 @@ Link ပုံစံ: `https://<project-id>.web.app/join/ABC234`
 - Telegram ထဲ `https://xxxx.web.app/join/ABC234` ကို ကိုယ့်ကိုယ်ကိုယ် ပို့ပြီး နှိပ်ကြည့်ပါ။
 - Link က app အစား browser ကို ပွင့်နေရင်: **Settings → Apps → Couple Number → Open by default (Open supported links)** မှာ ဖွင့်ပေးပါ။ (Xiaomi: Settings → Apps → Manage apps → Couple Number → Open by default)။ ဒီအခါမှာလည်း page ပေါ်က **Open Couple Number** ခလုတ်နဲ့ app ကို ဖွင့်လို့ရပါတယ်။
 - `inviteHost` မသတ်မှတ်သေးရင် app က အရင်ကအတိုင်း `couplenumber://` link ကို ပို့ပါမယ်။
+
+### Download link for people without the app (GitHub)
+
+App မရှိသေးတဲ့သူက invite link ကို နှိပ်ရင် page ပေါ်မှာ **Download** ခလုတ် ပေါ်စေချင်ရင် -
+1. GitHub မှာ repository တစ်ခုဖန်တီးပြီး **Releases → Create a new release** ကိုသွားပါ။
+2. Android Studio ရဲ့ **Build → Build APK(s)** ကနေ ထွက်လာတဲ့ `app/build/outputs/apk/debug/app-debug.apk` ကို **`CoupleNumber.apk`** လို့ နာမည်ပြောင်းပြီး release မှာ ပူးတွဲပါ။ Publish လုပ်ပါ။
+3. `hosting/join.html` နဲ့ `hosting/index.html` ထဲက `DOWNLOAD_URL` မှာ `YOUR-USER` နဲ့ `YOUR-REPO` နေရာကို ကိုယ့် GitHub username နဲ့ repository နာမည်ထည့်ပါ။
+   ဥပမာ `https://github.com/ddmin/couple-number/releases/latest/download/CoupleNumber.apk`
+4. `firebase deploy --only hosting` ပြန် run ပါ။
+- APK အသစ်ထုတ်တိုင်း release အသစ်လုပ်ပြီး ဖိုင်နာမည် `CoupleNumber.apk` ကို အတူတူထားရင် လင့်ခ်ပြောင်းစရာမလိုပါဘူး။
+- APK ကို **အမြဲ ကိုယ့်ကွန်ပျူတာတစ်လုံးတည်းကနေ** build လုပ်ပါ (signing key တူမှ update အပေါ်ထပ် install လို့ရပြီး https link လည်း ဆက်အလုပ်လုပ်ပါမယ်)။
+- Download လုပ်တဲ့သူက "Install unknown apps" ကို ခွင့်ပြုပေးရပါမယ်။

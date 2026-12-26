@@ -35,6 +35,16 @@
     <a class="btn" id="open" href="#">Open Couple Number</a>
     <button class="btn secondary" id="copy" type="button">Copy room code</button>
 
+    <!-- Shown once DOWNLOAD_URL (in the script below) is set to your GitHub release link -->
+    <div id="getapp" style="display:none">
+      <p class="hint"><b>Don't have the app yet? / အက်ပ်မရှိသေးဘူးလား?</b></p>
+      <a class="btn secondary" id="download" href="#">Download Couple Number (APK)</a>
+      <p class="hint">
+        After installing, come back and tap your invite link again.<br>
+        Install လုပ်ပြီးရင် ဖိတ်လင့်ခ်ကို ပြန်နှိပ်ပါ။
+      </p>
+    </div>
+
     <p class="hint">
       If the app doesn't open: install Couple Number, open it, and type the room code above.
     </p>
@@ -44,7 +54,15 @@
   </div>
 
   <script>
+    // >>> Put your GitHub release link here (see README: "Download link for people without the app").
+    var DOWNLOAD_URL = "https://github.com/YOUR-USER/YOUR-REPO/releases/latest/download/CoupleNumber.apk";
+
     (function () {
+      if (DOWNLOAD_URL.indexOf("YOUR-USER") === -1) {
+        document.getElementById("getapp").style.display = "block";
+        document.getElementById("download").href = DOWNLOAD_URL;
+      }
+
       var m = location.pathname.match(/\/join\/([A-Za-z0-9]{4,12})/);
       var code = m ? m[1].toUpperCase() : "";
       document.getElementById("code").textContent = code || "------";
