@@ -36,6 +36,18 @@ class SessionStore(context: Context) {
             prefs.edit().putString(KEY_LANG, value).apply()
         }
 
+    var soundOn: Boolean
+        get() = prefs.getBoolean(KEY_SOUND, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SOUND, value).apply()
+        }
+
+    var vibrationOn: Boolean
+        get() = prefs.getBoolean(KEY_VIBRATION, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_VIBRATION, value).apply()
+        }
+
     fun loadSession(): Session? {
         val code = prefs.getString(KEY_CODE, null) ?: return null
         val role = Role.fromKey(prefs.getString(KEY_ROLE, null)) ?: return null
@@ -58,6 +70,8 @@ class SessionStore(context: Context) {
         const val KEY_AVATAR = "avatar"
         const val KEY_LANG = "language"
         const val KEY_TIME_LIMIT = "time_limit"
+        const val KEY_SOUND = "sound_on"
+        const val KEY_VIBRATION = "vibration_on"
         const val KEY_CODE = "room_code"
         const val KEY_ROLE = "room_role"
     }

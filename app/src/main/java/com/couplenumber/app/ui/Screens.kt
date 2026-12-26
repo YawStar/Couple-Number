@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -249,6 +250,16 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
             ) { Text(s.joinButton) }
         }
 
+        SectionCard(s.settingsTitle) {
+            SettingRow(s.soundLabel, state.soundOn, vm::onSoundToggle)
+            SettingRow(s.vibrationLabel, state.vibrationOn, vm::onVibrationToggle)
+            Text(
+                s.soundHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         if (state.busy) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -259,6 +270,18 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 Text("  ${s.connecting}", style = MaterialTheme.typography.bodyMedium)
             }
         }
+    }
+}
+
+@Composable
+private fun SettingRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -516,8 +539,13 @@ private fun TurnBanner(room: Room, myTurn: Boolean, partner: String, vm: GameVie
             remainingMs = limitMs
             return@LaunchedEffect
         }
+        var warned = false
         while (true) {
             remainingMs = (limitMs - (vm.serverNow() - room.turnStartedAt)).coerceIn(0L, limitMs)
+            if (myTurn && !warned && remainingMs in 1..5_000L) {
+                warned = true
+                vm.onTimeWarning()
+            }
             if (remainingMs <= 0L) break
             delay(100)
         }

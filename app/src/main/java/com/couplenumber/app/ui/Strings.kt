@@ -34,6 +34,10 @@ interface Strings {
     val connecting: String
     val connectingRoom: String
     val cancel: String
+    val settingsTitle: String
+    val soundLabel: String
+    val vibrationLabel: String
+    val soundHint: String
 
     // ---- Lobby / invite
     val roomReady: String
@@ -151,6 +155,10 @@ object EnglishStrings : Strings {
     override val connecting = "Connecting…"
     override val connectingRoom = "Connecting to the room…"
     override val cancel = "Cancel"
+    override val settingsTitle = "Sound & vibration"
+    override val soundLabel = "Sound"
+    override val vibrationLabel = "Vibration"
+    override val soundHint = "Sounds are muted when the phone is on silent or vibrate."
 
     override val roomReady = "Room ready!"
     override val roomCodeCaps = "ROOM CODE"
@@ -268,6 +276,10 @@ object BurmeseStrings : Strings {
     override val connecting = "ချိတ်ဆက်နေပါတယ်…"
     override val connectingRoom = "အခန်းနဲ့ ချိတ်ဆက်နေပါတယ်…"
     override val cancel = "မလုပ်တော့ပါ"
+    override val settingsTitle = "အသံနှင့် တုန်ခါမှု"
+    override val soundLabel = "အသံ"
+    override val vibrationLabel = "တုန်ခါမှု"
+    override val soundHint = "ဖုန်းကို silent (သို့) တုန်ခါမုဒ်ထားရင် အသံမမြည်ပါဘူး။"
 
     override val roomReady = "အခန်း အဆင်သင့်ပါပြီ!"
     override val roomCodeCaps = "အခန်းကုဒ်"

@@ -31,6 +31,8 @@ data class UiState(
     val avatarInput: Int = 0,
     val lang: Lang = Lang.EN,
     val timeLimitInput: Int = 30,
+    val soundOn: Boolean = true,
+    val vibrationOn: Boolean = true,
 
     // Chat / reactions
     val chatOpen: Boolean = false,
@@ -59,11 +61,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = GameRepository()
     private val store = SessionStore(app)
+    private val feedback = Feedback(app).also {
+        it.soundOn = store.soundOn
+        it.vibrationOn = store.vibrationOn
+    }
 
     /** Text in the language currently chosen. */
     private val txt: Strings get() = Strings.of(_state.value.lang)
 
-    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar, timeLimitInput = store.timeLimit, lang = Lang.fromCode(store.language)))
+    private val _state = MutableStateFlow(
+        UiState(
+            nameInput = store.name,
+            avatarInput = store.avatar,
+            timeLimitInput = store.timeLimit,
+            lang = Lang.fromCode(store.language),
+            soundOn = store.soundOn,
+            vibrationOn = store.vibrationOn,
+        )
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var observeJob: Job? = null
@@ -96,6 +111,28 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onTimeLimitChange(seconds: Int) {
         store.timeLimit = seconds
         _state.update { it.copy(timeLimitInput = seconds) }
+    }
+
+    fun onSoundToggle(on: Boolean) {
+        store.soundOn = on
+        feedback.soundOn = on
+        _state.update { it.copy(soundOn = on) }
+        if (on) feedback.play(Cue.PREVIEW)
+    }
+
+    fun onVibrationToggle(on: Boolean) {
+        store.vibrationOn = on
+        feedback.vibrationOn = on
+        _state.update { it.copy(vibrationOn = on) }
+        if (on) feedback.play(Cue.PREVIEW)
+    }
+
+    /** Called by the turn banner when 5 seconds are left. */
+    fun onTimeWarning() = feedback.play(Cue.TICK)
+
+    override fun onCleared() {
+        feedback.shutdown()
+        super.onCleared()
     }
 
     /** Server-clock estimate (ms), used by the on-screen countdown. */
@@ -146,6 +183,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
         val newText = fresh.count { it.by != session.role && !it.isEmoji }
         val emoji = fresh.lastOrNull { it.isEmoji }
+        if (newText > 0) feedback.play(Cue.MESSAGE)
+        else if (fresh.any { it.by != session.role && it.isEmoji }) feedback.play(Cue.REACTION)
         _state.update {
             it.copy(
                 unread = if (it.chatOpen) 0 else it.unread + newText,
@@ -311,6 +350,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         val previous = _state.value.room
                         _state.update { it.copy(room = room) }
                         announceSkippedTurn(previous, room, session)
+                        playRoomCues(previous, room, session.role)
                         handleChat(room, session)
                         maybeStartGame(room, session)
                         scheduleTurnTimeout(room, session)
@@ -351,6 +391,32 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (room.turn == session.role) txt.msgPartnerRanOut(room.nameOf(session.role.other))
             else txt.msgYourSkipped
         )
+    }
+
+    /** Plays a sound/vibration for what just changed in the room. */
+    private fun playRoomCues(previous: Room?, room: Room, me: Role) {
+        if (previous == null) return
+        when {
+            previous.phase == Phase.WAITING && room.phase == Phase.SETUP ->
+                feedback.play(Cue.JOINED)
+
+            previous.phase == Phase.SETUP && room.phase == Phase.PLAYING ->
+                feedback.play(if (room.turn == me) Cue.YOUR_TURN else Cue.START)
+
+            previous.phase == Phase.PLAYING && room.phase == Phase.FINISHED ->
+                feedback.play(if (room.winner == me) Cue.WIN else Cue.LOSE)
+
+            previous.phase == Phase.PLAYING && room.phase == Phase.PLAYING -> {
+                val fresh = room.guesses.drop(previous.guesses.size)
+                val mine = fresh.lastOrNull { it.by == me }
+                when {
+                    mine != null -> feedback.guessMine(mine.correct, room.digits)
+                    fresh.isNotEmpty() && room.turn == me -> feedback.play(Cue.YOUR_TURN)
+                    fresh.isEmpty() && previous.turn != room.turn ->
+                        feedback.play(if (room.turn == me) Cue.YOUR_TURN else Cue.TIMEOUT)
+                }
+            }
+        }
     }
 
     /**

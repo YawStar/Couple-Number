@@ -121,8 +121,11 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            val compact = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            TextButton(onClick = { vm.onSoundToggle(!state.soundOn) }, contentPadding = compact) {
+                Text(if (state.soundOn) "🔔" else "🔕", fontSize = 20.sp)
+            }
             if (room.phase != Phase.WAITING) {
-                val compact = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                 TextButton(onClick = vm::toggleEmojiBar, contentPadding = compact) { Text("😊", fontSize = 20.sp) }
                 TextButton(
                     onClick = { if (state.chatOpen) vm.closeChat() else vm.openChat() },
