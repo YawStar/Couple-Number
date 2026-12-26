@@ -21,7 +21,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.couplenumber.app"
+        applicationId = "com.yawstar.couplenumber"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

@@ -24,7 +24,7 @@ Android Studio → **Open** → `CoupleNumber` folder ကို ရွေးပ�
    - Location: **Singapore (asia-southeast1)** ကို ရွေးပါ (မလေးရှား/မြန်မာနဲ့ နီးလို့ မြန်တယ်)။
    - **Start in locked mode** ကို ရွေးပါ။
 3. **Rules** tab ထဲမှာ ရှိပြီးသားကို ဖျက်ပြီး ဒီ project ထဲက **`database.rules.json`** ရဲ့ content ကို paste လုပ်ပြီး **Publish** နှိပ်ပါ။
-4. Project overview မှာ **Android icon** နှိပ်ပြီး app ထည့်ပါ။ **Package name = `com.couplenumber.app`** (အတိအကျ)။
+4. Project overview မှာ **Android icon** နှိပ်ပြီး app ထည့်ပါ။ **Package name = `com.yawstar.couplenumber`** (အတိအကျ)။
 5. **`google-services.json`** ကို download လုပ်ပြီး **`CoupleNumber/app/`** folder ထဲ ထည့်ပါ။
    (Database ကို အရင်ဖန်တီးပြီးမှ download လုပ်ရင် database URL ပါလာမယ်။ ပါမလာရင် Project settings ကနေ ပြန် download လုပ်ပါ။)
 6. Android Studio မှာ **File → Sync Project with Gradle Files** ပြန်လုပ်ပါ။

@@ -70,7 +70,7 @@
       var isAndroid = /android/i.test(navigator.userAgent);
       var customLink = "couplenumber://join/" + code;
       var intentLink = "intent://join/" + code +
-        "#Intent;scheme=couplenumber;package=com.couplenumber.app;end";
+        "#Intent;scheme=couplenumber;package=com.yawstar.couplenumber;end";
 
       var open = document.getElementById("open");
       open.href = isAndroid ? intentLink : customLink;
