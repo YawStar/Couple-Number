@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,9 +82,19 @@ fun TensScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
             room = room,
             role = role,
             enabled = myTurn && !state.busy,
+            hint = if (myTurn && state.hintBoard == room.board) state.hintRect else null,
             onPlay = vm::onTensPlay,
             modifier = Modifier.weight(1f),
         )
+        Button(
+            colors = brandButtonColors(),
+            onClick = vm::onTensHint,
+            enabled = myTurn && !state.busy && room.hintsOf(role) > 0,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+        ) { Text(s.tensHintButton(room.hintsOf(role))) }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -92,6 +103,7 @@ private fun TensBoard(
     room: Room,
     role: Role,
     enabled: Boolean,
+    hint: TensRules.Rect?,
     onPlay: (TensRules.Rect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -160,12 +172,21 @@ private fun TensBoard(
                         if (!empty) {
                             Text(
                                 ch.toString(),
-                                fontSize = (cell.value * 0.55f).sp,
+                                fontSize = (cell.value * 0.5f).sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                             )
                         }
                     }
+                }
+                if (hint != null && rect == null) {
+                    val h = hint.normalized()
+                    Box(
+                        modifier = Modifier
+                            .offset(step * h.c1, step * h.r1)
+                            .size(step * (h.c2 - h.c1 + 1) - GAP, step * (h.r2 - h.r1 + 1) - GAP)
+                            .border(3.dp, Color(0xFF74C0FC), RoundedCornerShape(6.dp)),
+                    )
                 }
                 if (rect != null) {
                     val good = sum == TensRules.TARGET

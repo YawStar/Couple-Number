@@ -106,6 +106,8 @@ interface Strings {
     val tensRule: String
     fun roomTitleTens(code: String, timeSec: Int): String
     val tensHint: String
+    fun tensHintButton(left: Int): String
+    val tensNoHints: String
     val genderTitle: String
     val genderMale: String
     val genderFemale: String
@@ -268,10 +270,12 @@ object EnglishStrings : Strings {
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
     override val modeTens = "Tens"
-    override val tensRule = "Take turns dragging a box over the board. If the numbers inside add up to exactly 10, they are cleared. Clearing more numbers at once is worth more points (3 numbers = 9, 4 = 16). The game ends when no box adds up to 10 any more."
+    override val tensRule = "Take turns dragging a box over the board. If the numbers inside add up to exactly 10, they are cleared. You score the seconds left on your timer (clear it with 25 s left = 25 points), so be quick! Each player has 2 hints. The game ends when no box adds up to 10 any more. Tens always uses a turn timer (at least 30 s)."
     override fun roomTitleTens(code: String, timeSec: Int) =
         "Room $code · Tens" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
     override val tensHint = "Drag over numbers that add up to 10"
+    override fun tensHintButton(left: Int) = "💡 Hint ($left)"
+    override val tensNoHints = "No hints left"
     override val genderTitle = "Gender"
     override val genderMale = "Male"
     override val genderFemale = "Female"
@@ -433,10 +437,12 @@ object BurmeseStrings : Strings {
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
     override val modeTens = "Tens"
-    override val tensRule = "ဘုတ်ပေါ်မှာ ကွက်ထောင့်မှန်ကို ဆွဲပါ။ အထဲက ဂဏန်းတွေ ပေါင်းရင် ၁၀ ဖြစ်ရင် ဖယ်ပေးပါတယ်။ တစ်ခါတည်း ပိုများများဖယ်ရင် မှတ်ပိုရပါတယ် (၃ လုံး = ၉ မှတ်၊ ၄ လုံး = ၁၆ မှတ်)။ ၁၀ ဖြစ်တဲ့ ကွက်မကျန်တော့ရင် ဂိမ်းပြီးပါတယ်။"
+    override val tensRule = "ဘုတ်ပေါ်မှာ ကွက်ထောင့်မှန်ကို ဆွဲပါ။ အထဲက ဂဏန်းတွေ ပေါင်းရင် ၁၀ ဖြစ်ရင် ဖယ်ပေးပါတယ်။ အချိန်ကျန်တဲ့ စက္ကန့်ရေအတိုင်း မှတ်ရပါတယ် (၂၅ စက္ကန့်ကျန်တုန်း ဖယ်ရင် ၂၅ မှတ်)၊ ဒါကြောင့် မြန်မြန်လုပ်ပါ။ တစ်ယောက်ကို Hint ၂ ခါ ရပါတယ်။ ၁၀ ဖြစ်တဲ့ ကွက်မကျန်တော့ရင် ဂိမ်းပြီးပါတယ်။ Tens မှာ အချိန်ကန့်သတ်ချက် အမြဲရှိပါတယ် (အနည်းဆုံး ၃၀ စက္ကန့်)။"
     override fun roomTitleTens(code: String, timeSec: Int) =
         "အခန်း $code · Tens" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
     override val tensHint = "ပေါင်းရင် ၁၀ ဖြစ်တဲ့ ဂဏန်းတွေပေါ် ဆွဲပါ"
+    override fun tensHintButton(left: Int) = "💡 အကူ ($left)"
+    override val tensNoHints = "အကူ မကျန်တော့ပါ"
     override val genderTitle = "ကျား/မ"
     override val genderMale = "ကျား"
     override val genderFemale = "မ"

@@ -6,8 +6,10 @@ package com.couplenumber.app.model
  * numbers inside add up to exactly 10 they are cleared. The game ends when no rectangle adds up to 10.
  */
 object TensRules {
-    const val COLS = 10
-    const val ROWS = 12
+    const val COLS = 8
+    const val ROWS = 8
+    const val HINTS = 2          // hints each player gets per game
+    const val MIN_TIME_SEC = 30  // Tens always has a turn timer; points = seconds left
     const val TARGET = 10
     const val EMPTY = 'x'
 
@@ -50,8 +52,19 @@ object TensRules {
         return sum(board, q) == TARGET
     }
 
-    /** Points for clearing [count] numbers at once: bigger groups are worth more. */
-    fun points(count: Int): Int = count * count
+    /** Points for a move made with [remainingMs] left on the turn timer: whole seconds left, at least 1. */
+    fun points(remainingMs: Long, limitSec: Int): Int =
+        ((remainingMs + 999) / 1000).toInt().coerceIn(1, maxOf(limitSec, 1))
+
+    /** A random rectangle that adds up to 10 (for hints), or null if there is none. */
+    fun findMove(board: String): Rect? {
+        val found = ArrayList<Rect>()
+        for (r1 in 0 until ROWS) for (r2 in r1 until ROWS) for (c1 in 0 until COLS) for (c2 in c1 until COLS) {
+            val q = Rect(r1, c1, r2, c2)
+            if (sum(board, q) == TARGET && count(board, q) > 0) found += q
+        }
+        return if (found.isEmpty()) null else found.random()
+    }
 
     fun remove(board: String, rect: Rect): String {
         val q = rect.normalized()

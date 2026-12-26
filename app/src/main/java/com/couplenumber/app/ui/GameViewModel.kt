@@ -53,6 +53,9 @@ data class UiState(
     val gameMode: GameMode = GameMode.GUESS,
     val tileCount: Int = GameRules.DEFAULT_TILE_COUNT,
     val selectedCell: Int? = null,
+    /** Tens hint: the rectangle to show and the board it was made for (hidden once the board changes). */
+    val hintRect: TensRules.Rect? = null,
+    val hintBoard: String = "",
     val fromInvite: Boolean = false,
 
     // Current game
@@ -345,7 +348,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val name = s.nameInput.trim()
         if (name.isEmpty()) return post(txt.msgEnterName)
         launchBusy {
-            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput, s.gameMode, s.tileCount, s.genderInput)
+            val limit = if (s.gameMode == GameMode.TENS && s.timeLimitInput == 0) TensRules.MIN_TIME_SEC else s.timeLimitInput
+            val code = repo.createRoom(name, s.avatarInput, s.digitCount, limit, s.gameMode, s.tileCount, s.genderInput)
             store.name = name
             val session = Session(code, Role.HOST)
             store.saveSession(session)
@@ -451,6 +455,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             }
             else -> _state.update { it.copy(selectedCell = index) }
         }
+    }
+
+    /** Tens: shows a rectangle that adds up to 10. Each player has [TensRules.HINTS] per game. */
+    fun onTensHint() {
+        val s = _state.value
+        val room = s.room ?: return
+        val role = s.session?.role ?: return
+        if (room.mode != GameMode.TENS || room.phase != Phase.PLAYING || room.turn != role || s.busy) return
+        if (room.hintsOf(role) <= 0) return post(txt.tensNoHints)
+        val rect = TensRules.findMove(room.board) ?: return
+        _state.update { it.copy(hintRect = rect, hintBoard = room.board) }
+        launchBusy { repo.tensUseHint(room, role) }
     }
 
     /** Tens: the player released a dragged rectangle. */

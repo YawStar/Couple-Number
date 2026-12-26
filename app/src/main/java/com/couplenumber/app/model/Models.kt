@@ -113,7 +113,12 @@ data class Room(
     val lastBy: Role? = null,
     val hostGender: Int = 0,
     val guestGender: Int = 0,
+    /** TENS: hints left for each player. */
+    val hostHints: Int = 0,
+    val guestHints: Int = 0,
 ) {
+    fun hintsOf(role: Role): Int = if (role == Role.HOST) hostHints else guestHints
+
     fun genderOf(role: Role): Gender = Gender.fromCode(if (role == Role.HOST) hostGender else guestGender)
 
     val tileCount: Int get() = tiles.length

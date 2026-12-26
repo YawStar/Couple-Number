@@ -72,6 +72,7 @@ import com.couplenumber.app.BuildConfig
 import com.couplenumber.app.DeepLink
 import com.couplenumber.app.model.Gender
 import com.couplenumber.app.model.GameMode
+import com.couplenumber.app.model.TensRules
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.Role
 import com.couplenumber.app.model.Room
@@ -234,9 +235,9 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
             }
             Text(s.timePerTurn, style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GameRules.TIME_LIMIT_OPTIONS.forEach { sec ->
+                GameRules.TIME_LIMIT_OPTIONS.filter { it != 0 || state.gameMode != GameMode.TENS }.forEach { sec ->
                     FilterChip(
-                        selected = state.timeLimitInput == sec,
+                        selected = (if (state.gameMode == GameMode.TENS && state.timeLimitInput == 0) TensRules.MIN_TIME_SEC else state.timeLimitInput) == sec,
                         onClick = { vm.onTimeLimitChange(sec) },
                         label = { Text(if (sec == 0) s.noLimit else s.secondsShort(sec)) },
                     )

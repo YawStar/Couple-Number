@@ -136,6 +136,8 @@ class GameRepository {
                 )
                 if (mode == GameMode.TILES) data["tiles"] = GameRules.randomTiles(tileCount)
                 if (mode == GameMode.TENS) {
+                    data["timeLimit"] = if (timeLimitSec > 0) timeLimitSec else TensRules.MIN_TIME_SEC
+                    data["hints"] = mapOf(Role.HOST.key to TensRules.HINTS, Role.GUEST.key to TensRules.HINTS)
                     data["board"] = TensRules.initialBoard()
                     data["scores"] = mapOf(Role.HOST.key to 0, Role.GUEST.key to 0)
                     data["moves"] = 0
@@ -381,7 +383,9 @@ class GameRepository {
     suspend fun tensPlay(room: Room, role: Role, rect: TensRules.Rect) {
         val q = rect.normalized()
         if (!TensRules.isValid(room.board, q)) return
-        val gained = TensRules.points(TensRules.count(room.board, q))
+        val limitMs = room.timeLimitSec * 1000L
+        val left = if (limitMs > 0 && room.turnStartedAt > 0) limitMs - (serverNow() - room.turnStartedAt) else limitMs
+        val gained = TensRules.points(left, room.timeLimitSec)
         val board = TensRules.remove(room.board, q)
         val mine = room.scoreOf(role) + gained
         val updates = hashMapOf<String, Any?>(
@@ -399,9 +403,15 @@ class GameRepository {
         roomRef(room.code).updateChildren(updates).await()
     }
 
+    /** Tens: uses one of the player's hints. */
+    suspend fun tensUseHint(room: Room, role: Role) {
+        roomRef(room.code).child("hints").child(role.key).setValue(maxOf(room.hintsOf(role) - 1, 0)).await()
+    }
+
     suspend fun rematchTens(code: String, newStarter: Role) {
         roomRef(code).updateChildren(
             hashMapOf<String, Any?>(
+                "hints" to mapOf(Role.HOST.key to TensRules.HINTS, Role.GUEST.key to TensRules.HINTS),
                 "board" to TensRules.initialBoard(),
                 "scores" to mapOf(Role.HOST.key to 0, Role.GUEST.key to 0),
                 "moves" to 0,
@@ -635,6 +645,8 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         guestOnline = child("presence").child("guest").value != false,
         hostSeen = (child("presence").child("hostSeen").value as? Number)?.toLong() ?: 0L,
         guestSeen = (child("presence").child("guestSeen").value as? Number)?.toLong() ?: 0L,
+        hostHints = (child("hints").child("host").value as? Number)?.toInt() ?: 0,
+        guestHints = (child("hints").child("guest").value as? Number)?.toInt() ?: 0,
         guestVersion = (child("guestVersion").value as? Number)?.toInt() ?: 0,
         mode = GameMode.fromKey(child("mode").value as? String),
         tiles = child("tiles").value as? String ?: "",
