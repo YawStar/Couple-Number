@@ -8,7 +8,7 @@ import kotlin.math.abs
  */
 object MatchRules {
     const val COLS = 9
-    const val START_CELLS = 27
+    const val START_CELLS = 62
     const val ADDS = 3
     const val ROW_BONUS = 20
     const val EMPTY = 'x'
@@ -83,9 +83,21 @@ object MatchRules {
     fun remove(board: String, a: Int, b: Int): String =
         StringBuilder(board).also { it[a] = EMPTY; it[b] = EMPTY }.toString()
 
+    /**
+     * 7 rows (the last one has 8 cells = 62 cells). Built from 31 matching pairs (equal or
+     * adding up to 10), shuffled, so every number has a partner and the board can be cleared.
+     */
     fun initialBoard(): String {
         repeat(50) {
-            val board = (1..START_CELLS).map { kotlin.random.Random.nextInt(1, 10) }.joinToString("")
+            val cells = ArrayList<Char>(START_CELLS)
+            repeat(START_CELLS / 2) {
+                val d = kotlin.random.Random.nextInt(1, 10)
+                val partner = if (kotlin.random.Random.nextBoolean()) d else 10 - d
+                cells.add('0' + d)
+                cells.add('0' + partner)
+            }
+            cells.shuffle()
+            val board = cells.joinToString("")
             if (hasMove(board)) return board
         }
         return "123456789987654321123456789"
