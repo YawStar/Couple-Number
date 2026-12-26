@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.couplenumber.app.model.Role
 import com.couplenumber.app.model.Room
 
-private val MyTileColor = Color(0xFFD6336C)
-private val PartnerTileColor = Color(0xFF0E9F8E) // teal
+internal val MyTileColor = Color(0xFFD6336C)
+internal val PartnerTileColor = Color(0xFF0E9F8E) // teal
 private val HiddenTileColor = Color(0xFF3A3548) // dark grey (not yet picked)
 private val HiddenMarkColor = Color(0xFFB9B2CC)
 
@@ -74,7 +74,7 @@ fun TilesScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modif
 }
 
 @Composable
-private fun ScoreLine(room: Room, role: Role) {
+internal fun ScoreLine(room: Room, role: Role) {
     val s = LocalStrings.current
     Text(
         s.tilesScoreLine(room.scoreOf(role), room.nameOf(role.other), room.scoreOf(role.other)),

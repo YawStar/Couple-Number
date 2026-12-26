@@ -9,6 +9,7 @@ import com.couplenumber.app.data.GameRepository
 import com.couplenumber.app.data.SessionStore
 import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
+import com.couplenumber.app.model.MatchRules
 import com.couplenumber.app.model.Phase
 import com.couplenumber.app.model.Role
 import com.couplenumber.app.model.Room
@@ -48,6 +49,7 @@ data class UiState(
     val digitCount: Int = 4,
     val gameMode: GameMode = GameMode.GUESS,
     val tileCount: Int = GameRules.DEFAULT_TILE_COUNT,
+    val selectedCell: Int? = null,
     val fromInvite: Boolean = false,
 
     // Current game
@@ -413,12 +415,47 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         launchBusy { repo.pickTile(room, role, index) }
     }
 
+    /** Number Match: tap a number; tapping a second one that pairs with it removes both. */
+    fun onMatchTap(index: Int) {
+        val s = _state.value
+        val room = s.room ?: return
+        val role = s.session?.role ?: return
+        if (room.mode != GameMode.MATCH || room.phase != Phase.PLAYING || room.turn != role || s.busy) return
+        if (room.board.getOrNull(index).let { it == null || it == MatchRules.EMPTY }) {
+            _state.update { it.copy(selectedCell = null) }
+            return
+        }
+        val sel = s.selectedCell
+        when {
+            sel == null -> _state.update { it.copy(selectedCell = index) }
+            sel == index -> _state.update { it.copy(selectedCell = null) }
+            MatchRules.canMatch(room.board, sel, index) -> {
+                _state.update { it.copy(selectedCell = null) }
+                launchBusy { repo.matchRemove(room, role, sel, index) }
+            }
+            else -> _state.update { it.copy(selectedCell = index) }
+        }
+    }
+
+    /** Number Match "+" button. */
+    fun onMatchAdd() {
+        val s = _state.value
+        val room = s.room ?: return
+        val role = s.session?.role ?: return
+        if (room.mode != GameMode.MATCH || room.phase != Phase.PLAYING || room.turn != role || s.busy) return
+        _state.update { it.copy(selectedCell = null) }
+        launchBusy { repo.matchAdd(room, role) }
+    }
+
     fun playAgain() {
         val room = _state.value.room ?: return
         if (room.phase != Phase.FINISHED) return
         launchBusy {
-            if (room.mode == GameMode.TILES) repo.rematchTiles(room.code, room.starter.other, room.tileCount)
-            else repo.rematch(room.code, room.starter.other)
+            when (room.mode) {
+                GameMode.TILES -> repo.rematchTiles(room.code, room.starter.other, room.tileCount)
+                GameMode.MATCH -> repo.rematchMatch(room.code, room.starter.other)
+                else -> repo.rematch(room.code, room.starter.other)
+            }
             _state.update { it.copy(input = "") }
         }
     }
@@ -601,8 +638,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 val freshPicks = room.picks.keys.filter { it !in previous.picks }
                 val mine = fresh.lastOrNull { it.by == me }
                 val myPick = freshPicks.firstOrNull { room.picks[it] == me }
-                val moved = fresh.isNotEmpty() || freshPicks.isNotEmpty()
+                val matchMoved = room.moves != previous.moves
+                val moved = fresh.isNotEmpty() || freshPicks.isNotEmpty() || matchMoved
                 when {
+                    matchMoved && room.lastBy == me -> feedback.guessMine(1, 2)
                     mine != null -> feedback.guessMine(mine.correct, room.digits)
                     myPick != null -> feedback.guessMine(room.tiles[myPick] - '0', 9)
                     moved && room.turn == me -> feedback.play(Cue.YOUR_TURN)

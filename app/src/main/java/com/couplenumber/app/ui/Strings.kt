@@ -102,6 +102,11 @@ interface Strings {
     val sayHi: String
     val messageHint: String
     val holdToTalk: String
+    val modeMatch: String
+    val matchRule: String
+    fun roomTitleMatch(code: String, timeSec: Int): String
+    val matchNoMoves: String
+    fun matchAdd(left: Int): String
     fun msgGuestOutdated(name: String): String
     val errUpdateRequired: String
     val errPartnerOutdated: String
@@ -252,6 +257,12 @@ object EnglishStrings : Strings {
     override val sayHi = "Say hi! 💕"
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
+    override val modeMatch = "Number Match"
+    override val matchRule = "Take turns removing pairs of numbers that are equal or add up to 10 (next to each other, same column, diagonal, or with only empty cells between). Each pair scores 10. Clear the board - the higher score wins!"
+    override fun roomTitleMatch(code: String, timeSec: Int) =
+        "Room $code · Number Match" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override val matchNoMoves = "No moves left! Tap + to add more numbers."
+    override fun matchAdd(left: Int) = "+  Add numbers ($left left)"
     override fun msgGuestOutdated(name: String) =
         "$name's app is an older version, so they were removed. Ask them to update, then join again with the same code."
     override val errUpdateRequired = "Your app is out of date. Please update to the newest version, then join again."
@@ -400,6 +411,12 @@ object BurmeseStrings : Strings {
     override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
+    override val modeMatch = "Number Match"
+    override val matchRule = "တူတဲ့ ဂဏန်း ဒါမှမဟုတ် ပေါင်းရင် ၁၀ ဖြစ်တဲ့ ဂဏန်းနှစ်လုံးကို တစ်လှည့်စီ ဖယ်ပါ (ဘေးချင်းကပ်၊ အပေါ်အောက်၊ ထောင့်ဖြတ်၊ ကြားထဲမှာ ကွက်လပ်ပဲရှိရင်လည်း ရ)။ တစ်တွဲကို ၁၀ မှတ်။ ဘုတ်ကို ရှင်းနိုင်တဲ့အထိ ကစားပြီး ရမှတ်များသူ နိုင်ပါတယ်!"
+    override fun roomTitleMatch(code: String, timeSec: Int) =
+        "အခန်း $code · Number Match" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override val matchNoMoves = "တွဲစရာ မကျန်တော့ပါ! + ကိုနှိပ်ပြီး ဂဏန်းတွေ ထပ်ဖြည့်ပါ။"
+    override fun matchAdd(left: Int) = "+  ဂဏန်းထပ်ဖြည့် (ကျန် $left)"
     override fun msgGuestOutdated(name: String) =
         "$name ရဲ့ app က version အဟောင်းမို့ ပြန်ထုတ်လိုက်ပါတယ်။ Update လုပ်ခိုင်းပြီး ကုဒ်အတူတူနဲ့ ပြန်ဝင်ခိုင်းပါ။"
     override val errUpdateRequired = "သင့် app က version အဟောင်းဖြစ်နေပါတယ်။ နောက်ဆုံး version သို့ Update လုပ်ပြီးမှ ပြန်ဝင်ပါ။"

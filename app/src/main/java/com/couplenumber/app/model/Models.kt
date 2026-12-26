@@ -17,7 +17,8 @@ enum class Role(val key: String) {
 /** The two ways to play. Names shown to players come from Strings. */
 enum class GameMode(val key: String) {
     GUESS("guess"),   // guess the partner's secret number
-    TILES("tiles");   // pick hidden tiles, highest total wins
+    TILES("tiles"),   // pick hidden tiles, highest total wins
+    MATCH("match");   // clear pairs from a shared number board, most points wins   // pick hidden tiles, highest total wins
 
     companion object {
         fun fromKey(key: String?): GameMode = entries.firstOrNull { it.key == key } ?: GUESS
@@ -89,15 +90,24 @@ data class Room(
     val picks: Map<Int, Role> = emptyMap(),
     /** App version (versionCode) of the guest's phone; 0 = very old app that doesn't report it. */
     val guestVersion: Int = 0,
+    /** MATCH mode: board string (see MatchRules), "+" uses left, scores, move counter, last move. */
+    val board: String = "",
+    val addsLeft: Int = 0,
+    val scoreHost: Int = 0,
+    val scoreGuest: Int = 0,
+    val moves: Int = 0,
+    val lastMove: String = "",
+    val lastBy: Role? = null,
 ) {
     val tileCount: Int get() = tiles.length
 
     /** Total of the numbers on the tiles this player has taken. */
     fun scoreOf(role: Role): Int =
-        picks.filterValues { it == role }.keys.sumOf { (tiles.getOrNull(it) ?: '0') - '0' }
+        if (mode == GameMode.MATCH) (if (role == Role.HOST) scoreHost else scoreGuest)
+        else picks.filterValues { it == role }.keys.sumOf { (tiles.getOrNull(it) ?: '0') - '0' }
 
     /** Guesses + tile picks so far; changes whenever somebody makes a move. */
-    val moveCount: Int get() = guesses.size + picks.size
+    val moveCount: Int get() = guesses.size + picks.size + moves
 
     /**
      * True if the partner's phone seems to have lost its connection: the server flagged it

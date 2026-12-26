@@ -177,12 +177,20 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
         // ---- Create room
         SectionCard(title = s.createRoomTitle) {
             Text(s.modeTitle, style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GameMode.entries.forEach { m ->
                     FilterChip(
                         selected = state.gameMode == m,
                         onClick = { vm.onGameModeChange(m) },
-                        label = { Text(if (m == GameMode.GUESS) s.modeGuess else s.modeTiles) },
+                        label = {
+                            Text(
+                                when (m) {
+                                    GameMode.GUESS -> s.modeGuess
+                                    GameMode.TILES -> s.modeTiles
+                                    GameMode.MATCH -> s.modeMatch
+                                }
+                            )
+                        },
                     )
                 }
             }
@@ -199,6 +207,12 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 }
                 Text(
                     s.tilesRule,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (state.gameMode == GameMode.MATCH) {
+                Text(
+                    s.matchRule,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -405,7 +419,11 @@ fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        if (room.mode == GameMode.TILES) s.modeTiles else s.digitNumbers(room.digits),
+                        when (room.mode) {
+                            GameMode.TILES -> s.modeTiles
+                            GameMode.MATCH -> s.modeMatch
+                            else -> s.digitNumbers(room.digits)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )

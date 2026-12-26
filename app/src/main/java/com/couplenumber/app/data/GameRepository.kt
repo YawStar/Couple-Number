@@ -4,6 +4,7 @@ import com.couplenumber.app.BuildConfig
 import com.couplenumber.app.model.ChatMessage
 import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
+import com.couplenumber.app.model.MatchRules
 import com.couplenumber.app.model.Guess
 import com.couplenumber.app.model.Phase
 import com.couplenumber.app.model.Role
@@ -131,6 +132,12 @@ class GameRepository {
                         "createdAt" to ServerValue.TIMESTAMP,
                 )
                 if (mode == GameMode.TILES) data["tiles"] = GameRules.randomTiles(tileCount)
+                if (mode == GameMode.MATCH) {
+                    data["board"] = MatchRules.initialBoard()
+                    data["addsLeft"] = MatchRules.ADDS
+                    data["scores"] = mapOf(Role.HOST.key to 0, Role.GUEST.key to 0)
+                    data["moves"] = 0
+                }
                 ref.setValue(data).await()
                 return code
             }
@@ -157,8 +164,9 @@ class GameRepository {
             "avatars/guest" to guestAvatar,
             "guestVersion" to BuildConfig.VERSION_CODE,
         )
-        if (GameMode.fromKey(snapshot.child("mode").value as? String) == GameMode.TILES) {
-            // Tile game has no secret numbers to set up: start right away.
+        val joinedMode = GameMode.fromKey(snapshot.child("mode").value as? String)
+        if (joinedMode == GameMode.TILES || joinedMode == GameMode.MATCH) {
+            // These games have no secret numbers to set up: start right away.
             val starter = Role.fromKey(snapshot.child("starter").value as? String) ?: Role.HOST
             updates["status"] = Phase.PLAYING.key
             updates["turn"] = starter.key
@@ -299,6 +307,82 @@ class GameRepository {
             updates["turnStartedAt"] = serverNow()
         }
         roomRef(room.code).updateChildren(updates).await()
+    }
+
+    /** Number Match: removes the pair [i] and [j]; the turn passes (or the game ends). */
+    suspend fun matchRemove(room: Room, role: Role, i: Int, j: Int) {
+        if (!MatchRules.canMatch(room.board, i, j)) return
+        val board = MatchRules.remove(room.board, i, j)
+        val mine = room.scoreOf(role) + MatchRules.PAIR_POINTS
+        val updates = hashMapOf<String, Any?>(
+            "board" to board,
+            "scores/${role.key}" to mine,
+            "moves" to room.moves + 1,
+            "last" to "$i,$j",
+            "lastBy" to role.key,
+        )
+        val over = MatchRules.isCleared(board) || (!MatchRules.hasMove(board) && room.addsLeft == 0)
+        if (over) finishByScore(updates, room, mine, room.scoreOf(role.other), role)
+        else {
+            updates["turn"] = role.other.key
+            updates["turnStartedAt"] = serverNow()
+        }
+        roomRef(room.code).updateChildren(updates).await()
+    }
+
+    /** Number Match "+": only when no pair is left. Same player keeps the turn. */
+    suspend fun matchAdd(room: Room, role: Role) {
+        if (room.addsLeft <= 0 || MatchRules.hasMove(room.board)) return
+        val board = MatchRules.addNumbers(room.board)
+        val left = room.addsLeft - 1
+        val updates = hashMapOf<String, Any?>(
+            "board" to board,
+            "addsLeft" to left,
+            "moves" to room.moves + 1,
+            "last" to null,
+            "lastBy" to role.key,
+            "turnStartedAt" to serverNow(),
+        )
+        if (!MatchRules.hasMove(board) && left == 0) {
+            finishByScore(updates, room, room.scoreOf(role), room.scoreOf(role.other), role)
+        }
+        roomRef(room.code).updateChildren(updates).await()
+    }
+
+    private fun finishByScore(
+        updates: HashMap<String, Any?>,
+        room: Room,
+        mine: Int,
+        theirs: Int,
+        me: Role,
+    ) {
+        val winner = when {
+            mine > theirs -> me
+            theirs > mine -> me.other
+            else -> null
+        }
+        updates["status"] = Phase.FINISHED.key
+        updates["turn"] = null
+        updates["winner"] = winner?.key
+        if (winner != null) updates["wins/${winner.key}"] = room.winsOf(winner) + 1
+    }
+
+    suspend fun rematchMatch(code: String, newStarter: Role) {
+        roomRef(code).updateChildren(
+            hashMapOf<String, Any?>(
+                "board" to MatchRules.initialBoard(),
+                "addsLeft" to MatchRules.ADDS,
+                "scores" to mapOf(Role.HOST.key to 0, Role.GUEST.key to 0),
+                "moves" to 0,
+                "last" to null,
+                "lastBy" to null,
+                "status" to Phase.PLAYING.key,
+                "starter" to newStarter.key,
+                "winner" to null,
+                "turn" to newStarter.key,
+                "turnStartedAt" to serverNow(),
+            )
+        ).await()
     }
 
     /** New tile round: fresh shuffled tiles, other player starts. */
@@ -503,6 +587,13 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         guestVersion = (child("guestVersion").value as? Number)?.toInt() ?: 0,
         mode = GameMode.fromKey(child("mode").value as? String),
         tiles = child("tiles").value as? String ?: "",
+        board = child("board").value as? String ?: "",
+        addsLeft = (child("addsLeft").value as? Number)?.toInt() ?: 0,
+        scoreHost = (child("scores").child("host").value as? Number)?.toInt() ?: 0,
+        scoreGuest = (child("scores").child("guest").value as? Number)?.toInt() ?: 0,
+        moves = (child("moves").value as? Number)?.toInt() ?: 0,
+        lastMove = child("last").value as? String ?: "",
+        lastBy = Role.fromKey(child("lastBy").value as? String),
         picks = child("picks").children.mapNotNull { p ->
             val i = p.key?.toIntOrNull() ?: return@mapNotNull null
             val r = Role.fromKey(p.value as? String) ?: return@mapNotNull null

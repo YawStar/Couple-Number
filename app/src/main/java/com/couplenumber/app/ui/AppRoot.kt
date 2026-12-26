@@ -126,8 +126,11 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                if (room.mode == GameMode.TILES) s.roomTitleTiles(room.code, room.tileCount, room.timeLimitSec)
-                else s.roomTitle(room.code, room.digits, room.timeLimitSec),
+                when (room.mode) {
+                    GameMode.TILES -> s.roomTitleTiles(room.code, room.tileCount, room.timeLimitSec)
+                    GameMode.MATCH -> s.roomTitleMatch(room.code, room.timeLimitSec)
+                    else -> s.roomTitle(room.code, room.digits, room.timeLimitSec)
+                },
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -169,12 +172,16 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
             when (room.phase) {
                 Phase.WAITING -> LobbyScreen(room, role)
                 Phase.SETUP -> SetupScreen(state, room, role, vm)
-                Phase.PLAYING ->
-                    if (room.mode == GameMode.TILES) TilesScreen(state, room, role, vm)
-                    else GameScreen(state, room, role, vm)
-                Phase.FINISHED ->
-                    if (room.mode == GameMode.TILES) TilesFinishedScreen(room, role, vm, state.busy)
-                    else FinishedScreen(room, role, vm, state.busy)
+                Phase.PLAYING -> when (room.mode) {
+                    GameMode.TILES -> TilesScreen(state, room, role, vm)
+                    GameMode.MATCH -> MatchScreen(state, room, role, vm)
+                    else -> GameScreen(state, room, role, vm)
+                }
+                Phase.FINISHED -> when (room.mode) {
+                    GameMode.TILES -> TilesFinishedScreen(room, role, vm, state.busy)
+                    GameMode.MATCH -> MatchFinishedScreen(room, role, vm, state.busy)
+                    else -> FinishedScreen(room, role, vm, state.busy)
+                }
             }
 
             FloatingReaction(
