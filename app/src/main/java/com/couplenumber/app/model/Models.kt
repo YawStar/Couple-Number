@@ -68,10 +68,22 @@ data class Room(
     /** Live connection state of each phone (false = lost connection). */
     val hostOnline: Boolean = true,
     val guestOnline: Boolean = true,
+    /** Server time (ms) of each phone's last heartbeat; 0 = none yet. */
+    val hostSeen: Long = 0L,
+    val guestSeen: Long = 0L,
 ) {
-    /** True if this player's phone lost its connection (and they haven't left on purpose). */
-    fun isOffline(role: Role): Boolean =
-        if (role == Role.HOST) !hostOnline && !hostLeft else !guestOnline && !guestLeft
+    /**
+     * True if the partner's phone seems to have lost its connection: the server flagged it
+     * offline, or it stopped sending heartbeats for a while.
+     */
+    fun partnerOffline(me: Role, serverNow: Long): Boolean {
+        val other = me.other
+        if (guestName == null || partnerLeft(me)) return false
+        val online = if (other == Role.HOST) hostOnline else guestOnline
+        val seen = if (other == Role.HOST) hostSeen else guestSeen
+        return !online || (seen > 0 && serverNow - seen > OFFLINE_AFTER_MS)
+    }
+
 
     fun nameOf(role: Role): String =
         if (role == Role.HOST) hostName else (guestName ?: "Partner")
@@ -92,6 +104,8 @@ data class Room(
 
 /** What the phone remembers so the game can be resumed after the app is closed. */
 data class Session(val code: String, val role: Role)
+
+const val OFFLINE_AFTER_MS = 25_000L
 
 object GameRules {
     const val MIN_DIGITS = 3

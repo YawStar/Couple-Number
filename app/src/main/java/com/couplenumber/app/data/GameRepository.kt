@@ -320,6 +320,11 @@ class GameRepository {
         }
     }
 
+    /** Heartbeat: lets the partner notice quickly if this phone silently loses connection. */
+    suspend fun heartbeat(code: String, role: Role) {
+        roomRef(code).child("presence").child(role.key + "Seen").setValue(ServerValue.TIMESTAMP)
+    }
+
     // ---------------------------------------------------------------- leaving
 
     suspend fun markLeft(code: String, role: Role) {
@@ -382,5 +387,7 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         chat = chat,
         hostOnline = child("presence").child("host").value != false,
         guestOnline = child("presence").child("guest").value != false,
+        hostSeen = (child("presence").child("hostSeen").value as? Number)?.toLong() ?: 0L,
+        guestSeen = (child("presence").child("guestSeen").value as? Number)?.toLong() ?: 0L,
     )
 }

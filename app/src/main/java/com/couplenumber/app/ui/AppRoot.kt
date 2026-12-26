@@ -47,7 +47,10 @@ import com.couplenumber.app.model.Room
 fun AppRoot(vm: GameViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     CoupleNumberTheme(lang = state.lang) {
-        CompositionLocalProvider(LocalStrings provides Strings.of(state.lang)) {
+        CompositionLocalProvider(
+            LocalStrings provides Strings.of(state.lang),
+            LocalPartnerOffline provides state.partnerOffline,
+        ) {
             AppContent(state, vm)
         }
     }

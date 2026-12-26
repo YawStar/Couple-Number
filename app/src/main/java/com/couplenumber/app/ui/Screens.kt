@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
@@ -698,6 +699,9 @@ fun FinishedScreen(room: Room, role: Role, vm: GameViewModel, busy: Boolean, mod
 
 // ================================================================= SHARED
 
+/** True while the partner's phone seems to be offline (provided by AppRoot). */
+val LocalPartnerOffline = staticCompositionLocalOf { false }
+
 @Composable
 fun PlayersHeader(room: Room, me: Role, modifier: Modifier = Modifier) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -708,7 +712,7 @@ fun PlayersHeader(room: Room, me: Role, modifier: Modifier = Modifier) {
                 wins = room.winsOf(r),
                 isYou = r == me,
                 active = room.turn == r,
-                offline = r != me && room.isOffline(r),
+                offline = r != me && LocalPartnerOffline.current,
                 modifier = Modifier.weight(1f),
             )
         }

@@ -33,6 +33,7 @@ data class UiState(
     val timeLimitInput: Int = 30,
     val soundOn: Boolean = true,
     val vibrationOn: Boolean = true,
+    val partnerOffline: Boolean = false,
 
     // Chat / reactions
     val chatOpen: Boolean = false,
@@ -347,12 +348,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 session = session, room = null, input = "",
                 chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
+                partnerOffline = false,
             )
         }
 
         observeJob = viewModelScope.launch {
             // Let the partner see when this phone is online/offline.
             launch { runCatching { repo.trackPresence(session.code, session.role).collect { } } }
+            launch {
+                while (true) {
+                    runCatching { repo.heartbeat(session.code, session.role) }
+                    delay(8_000)
+                }
+            }
+            launch {
+                while (true) {
+                    delay(2_000)
+                    val st = _state.value
+                    val offline = st.connected && st.room?.partnerOffline(session.role, repo.serverNow()) == true
+                    if (offline != st.partnerOffline) _state.update { it.copy(partnerOffline = offline) }
+                }
+            }
             try {
                 repo.observeRoom(session.code).collect { room ->
                     if (room == null) {
@@ -475,6 +491,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 session = null, room = null, input = "", codeInput = "", fromInvite = false,
+                partnerOffline = false,
                 chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
                 message = message ?: it.message,
             )
