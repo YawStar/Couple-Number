@@ -155,8 +155,21 @@ class GameRepository {
         throw GameError(GameError.Kind.CREATE_FAILED)
     }
 
-    /** Joins as the guest. Throws [GameError] if the room doesn't exist or is taken. */
-    suspend fun joinRoom(code: String, guestName: String, guestAvatar: Int, guestGender: Int = 0) {
+    /**
+     * Joins as the guest. Throws [GameError] if the room doesn't exist or is taken.
+     *
+     * Taking the seat and everything that goes with it (name, picture, version, starting the game)
+     * is ONE transaction, so a dropped connection can never leave the room half-joined and
+     * "full". If the answer got lost and the join is retried, the same phone ([deviceId]) is
+     * recognised and simply let back in.
+     */
+    suspend fun joinRoom(
+        code: String,
+        guestName: String,
+        guestAvatar: Int,
+        guestGender: Int = 0,
+        deviceId: String = "",
+    ) {
         val ref = roomRef(code)
         val snapshot = ref.get().await()
         if (!snapshot.exists()) throw GameError(GameError.Kind.ROOM_NOT_FOUND, code)
@@ -164,52 +177,58 @@ class GameRepository {
         val hostVersion = (snapshot.child("appVersion").value as? Number)?.toInt() ?: 0
         if (hostVersion > BuildConfig.VERSION_CODE) throw GameError(GameError.Kind.UPDATE_REQUIRED)
         if (hostVersion < BuildConfig.VERSION_CODE) throw GameError(GameError.Kind.PARTNER_OUTDATED)
-        if (Phase.fromKey(snapshot.child("status").value as? String) != Phase.WAITING) {
-            throw GameError(GameError.Kind.ROOM_FULL_OR_STARTED)
+
+        val now = serverNow()
+        var failure: GameError.Kind? = null
+        val committed = suspendCancellableCoroutine<Boolean> { cont ->
+            ref.runTransaction(object : Transaction.Handler {
+                override fun doTransaction(currentData: MutableData): Transaction.Result {
+                    // No cached copy yet: commit nothing, Firebase then retries with the server's data.
+                    if (currentData.value == null) return Transaction.success(currentData)
+                    val status = Phase.fromKey(currentData.child("status").value as? String)
+                    val guestTaken = currentData.child("players").child(Role.GUEST.key).value != null
+                    if (guestTaken) {
+                        val mine = deviceId.isNotEmpty() &&
+                            currentData.child("guestId").value == deviceId &&
+                            currentData.child("left").child(Role.GUEST.key).value != true
+                        if (mine) return Transaction.success(currentData) // an earlier try of mine got through
+                        failure = GameError.Kind.ROOM_FULL
+                        return Transaction.abort()
+                    }
+                    if (status != Phase.WAITING) {
+                        failure = GameError.Kind.ROOM_FULL_OR_STARTED
+                        return Transaction.abort()
+                    }
+                    currentData.child("players").child(Role.GUEST.key).value = guestName
+                    currentData.child("avatars").child(Role.GUEST.key).value = guestAvatar
+                    currentData.child("genders").child(Role.GUEST.key).value = guestGender
+                    currentData.child("guestVersion").value = BuildConfig.VERSION_CODE
+                    currentData.child("guestId").value = deviceId
+                    if (GameMode.fromKey(currentData.child("mode").value as? String) != GameMode.GUESS) {
+                        // These games have no secret numbers to set up: start right away.
+                        val starter = Role.fromKey(currentData.child("starter").value as? String) ?: Role.HOST
+                        currentData.child("status").value = Phase.PLAYING.key
+                        currentData.child("turn").value = starter.key
+                        currentData.child("turnStartedAt").value = now
+                    } else {
+                        currentData.child("status").value = Phase.SETUP.key
+                    }
+                    return Transaction.success(currentData)
+                }
+
+                override fun onComplete(
+                    error: DatabaseError?,
+                    committed: Boolean,
+                    currentData: DataSnapshot?,
+                ) {
+                    if (!cont.isActive) return
+                    if (error != null) cont.resumeWithException(error.toException())
+                    else cont.resume(committed)
+                }
+            })
         }
-        if (!claimGuestSlot(ref, guestName)) {
-            throw GameError(GameError.Kind.ROOM_FULL)
-        }
-        val updates = hashMapOf<String, Any?>(
-            "avatars/guest" to guestAvatar,
-            "genders/guest" to guestGender,
-            "guestVersion" to BuildConfig.VERSION_CODE,
-        )
-        val joinedMode = GameMode.fromKey(snapshot.child("mode").value as? String)
-        if (joinedMode != GameMode.GUESS) {
-            // These games have no secret numbers to set up: start right away.
-            val starter = Role.fromKey(snapshot.child("starter").value as? String) ?: Role.HOST
-            updates["status"] = Phase.PLAYING.key
-            updates["turn"] = starter.key
-            updates["turnStartedAt"] = serverNow()
-        } else {
-            updates["status"] = Phase.SETUP.key
-        }
-        ref.updateChildren(updates).await()
+        if (!committed) throw GameError(failure ?: GameError.Kind.ROOM_FULL)
     }
-
-    /** Atomically takes the guest seat so two people can't join the same room. */
-    private suspend fun claimGuestSlot(ref: DatabaseReference, name: String): Boolean =
-        suspendCancellableCoroutine { cont ->
-            ref.child("players").child(Role.GUEST.key)
-                .runTransaction(object : Transaction.Handler {
-                    override fun doTransaction(currentData: MutableData): Transaction.Result {
-                        if (currentData.value != null) return Transaction.abort()
-                        currentData.value = name
-                        return Transaction.success(currentData)
-                    }
-
-                    override fun onComplete(
-                        error: DatabaseError?,
-                        committed: Boolean,
-                        currentData: DataSnapshot?,
-                    ) {
-                        if (!cont.isActive) return
-                        if (error != null) cont.resumeWithException(error.toException())
-                        else cont.resume(committed)
-                    }
-                })
-        }
 
     // ---------------------------------------------------------------- playing
 
@@ -323,6 +342,7 @@ class GameRepository {
                 "avatars/guest" to null,
                 "genders/guest" to null,
                 "guestVersion" to null,
+                "guestId" to null,
                 "presence/guest" to null,
                 "presence/guestSeen" to null,
                 "status" to Phase.WAITING.key,

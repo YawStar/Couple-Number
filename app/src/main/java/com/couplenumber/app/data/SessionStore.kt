@@ -14,6 +14,12 @@ class SessionStore(context: Context) {
             prefs.edit().putString(KEY_NAME, value).apply()
         }
 
+    /** Random id of this installation; lets a retried join recognise "this is me again". */
+    val deviceId: String
+        get() = prefs.getString(KEY_DEVICE_ID, null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString(KEY_DEVICE_ID, it).apply()
+        }
+
     /** Index of the chosen profile picture. */
     var avatar: Int
         get() = prefs.getInt(KEY_AVATAR, 0)
@@ -34,6 +40,13 @@ class SessionStore(context: Context) {
             ?: if (java.util.Locale.getDefault().language == "my") "my" else "en"
         set(value) {
             prefs.edit().putString(KEY_LANG, value).apply()
+        }
+
+    /** Gender code (see Gender); 0 = not chosen. */
+    var gender: Int
+        get() = prefs.getInt(KEY_GENDER, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_GENDER, value).apply()
         }
 
     /** True once the player pressed "Done" in the profile dialog (existing players with a name count as done). */
@@ -73,10 +86,12 @@ class SessionStore(context: Context) {
     }
 
     private companion object {
+        const val KEY_DEVICE_ID = "device_id"
         const val KEY_NAME = "name"
         const val KEY_AVATAR = "avatar"
         const val KEY_LANG = "language"
         const val KEY_TIME_LIMIT = "time_limit"
+        const val KEY_GENDER = "gender"
         const val KEY_PROFILE_DONE = "profile_done"
         const val KEY_SOUND = "sound_on"
         const val KEY_VIBRATION = "vibration_on"

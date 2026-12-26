@@ -363,7 +363,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (name.isEmpty()) return post(txt.msgEnterName)
         if (s.codeInput.length != RoomCodes.LENGTH) return post(txt.msgEnterCode)
         launchBusy {
-            repo.joinRoom(s.codeInput, name, s.avatarInput, s.genderInput)
+            repo.joinRoom(s.codeInput, name, s.avatarInput, s.genderInput, store.deviceId)
             store.name = name
             val session = Session(s.codeInput, Role.GUEST)
             store.saveSession(session)
