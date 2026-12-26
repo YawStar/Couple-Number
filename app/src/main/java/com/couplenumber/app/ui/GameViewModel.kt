@@ -34,6 +34,8 @@ data class UiState(
     val soundOn: Boolean = true,
     val vibrationOn: Boolean = true,
     val partnerOffline: Boolean = false,
+    val recording: Boolean = false,
+    val playingId: String? = null,
 
     // Chat / reactions
     val chatOpen: Boolean = false,
@@ -66,6 +68,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         it.soundOn = store.soundOn
         it.vibrationOn = store.vibrationOn
     }
+
+    private val recorder = VoiceRecorder(app)
+    private val player = VoicePlayer(app)
+    private val voiceCache = HashMap<String, ByteArray>()
 
     /** Text in the language currently chosen. */
     private val txt: Strings get() = Strings.of(_state.value.lang)
@@ -132,6 +138,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onTimeWarning() = feedback.play(Cue.TICK)
 
     override fun onCleared() {
+        recorder.cancel()
+        player.stop()
         feedback.shutdown()
         super.onCleared()
     }
@@ -143,7 +151,70 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openChat() = _state.update { it.copy(chatOpen = true, emojiBarOpen = false, unread = 0) }
 
-    fun closeChat() = _state.update { it.copy(chatOpen = false) }
+    fun closeChat() {
+        stopPlayback()
+        _state.update { it.copy(chatOpen = false) }
+    }
+
+    // ------------------------------------------------------------ voice messages
+
+    fun startRecording() {
+        if (_state.value.recording) return
+        stopPlayback()
+        if (recorder.start()) _state.update { it.copy(recording = true) }
+        else post(txt.voiceFailed)
+    }
+
+    fun micDenied() = post(txt.micDenied)
+
+    /** Ends the recording; sends it when [send] is true. */
+    fun stopRecording(send: Boolean) {
+        if (!_state.value.recording) return
+        _state.update { it.copy(recording = false) }
+        val rec = if (send) recorder.stop() else { recorder.cancel(); return }
+        if (rec == null) return post(txt.voiceTooShort)
+        val role = _state.value.session?.role ?: return
+        val code = _state.value.session?.code ?: return
+        viewModelScope.launch {
+            try {
+                val id = withTimeout(15_000) { repo.sendVoice(code, role, rec.bytes, rec.durationMs) }
+                voiceCache[id] = rec.bytes
+            } catch (e: CancellationException) {
+                // timed out: stays queued until we're back online
+            } catch (e: Exception) {
+                post(txt.voiceFailed)
+            }
+        }
+    }
+
+    /** Plays (or stops) one voice message. */
+    fun togglePlay(id: String) {
+        if (_state.value.playingId == id) return stopPlayback()
+        val code = _state.value.session?.code ?: return
+        stopPlayback()
+        _state.update { it.copy(playingId = id) }
+        viewModelScope.launch {
+            try {
+                val bytes = voiceCache[id]
+                    ?: withTimeout(15_000) { repo.fetchVoice(code, id) }?.also { voiceCache[id] = it }
+                if (bytes == null || _state.value.playingId != id) throw IllegalStateException()
+                val ok = player.play(bytes) {
+                    _state.update { if (it.playingId == id) it.copy(playingId = null) else it }
+                }
+                if (!ok) throw IllegalStateException()
+            } catch (e: CancellationException) {
+                _state.update { if (it.playingId == id) it.copy(playingId = null) else it }
+            } catch (e: Exception) {
+                _state.update { if (it.playingId == id) it.copy(playingId = null) else it }
+                if (_state.value.playingId == null) post(txt.voiceFailed)
+            }
+        }
+    }
+
+    private fun stopPlayback() {
+        player.stop()
+        _state.update { it.copy(playingId = null) }
+    }
 
     fun toggleEmojiBar() = _state.update { it.copy(emojiBarOpen = !it.emojiBarOpen, chatOpen = false) }
 
@@ -482,6 +553,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeSession(message: String?) {
+        recorder.cancel()
+        player.stop()
+        voiceCache.clear()
         observeJob?.cancel()
         observeJob = null
         timerJob?.cancel()
@@ -491,7 +565,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 session = null, room = null, input = "", codeInput = "", fromInvite = false,
-                partnerOffline = false,
+                partnerOffline = false, recording = false, playingId = null,
                 chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
                 message = message ?: it.message,
             )

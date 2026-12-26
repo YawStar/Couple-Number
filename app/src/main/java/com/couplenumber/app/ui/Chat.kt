@@ -1,6 +1,14 @@
 package com.couplenumber.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -82,8 +90,25 @@ fun ChatPanel(
     onSendText: (String) -> Unit,
     onSendEmoji: (String) -> Unit,
     onClose: () -> Unit,
+    recording: Boolean,
+    playingId: String?,
+    onRecordStart: () -> Unit,
+    onRecordStop: (send: Boolean) -> Unit,
+    onMicDenied: () -> Unit,
+    onPlay: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var hasMic by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        hasMic = ok
+        if (!ok) onMicDenied()
+    }
     var text by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val partner = room.nameOf(me.other)
@@ -150,7 +175,19 @@ fun ChatPanel(
                                 color = if (mine) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.secondaryContainer,
                             ) {
-                                Text(
+                                if (m.voiceMs > 0) {
+                                    val playing = playingId == m.id
+                                    val secs = (m.voiceMs + 500) / 1000
+                                    Text(
+                                        text = (if (playing) "⏹  " else "▶  ") + "🎤 0:%02d".format(secs),
+                                        fontSize = 16.sp,
+                                        color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier
+                                            .clickable { onPlay(m.id) }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                } else Text(
                                     text = m.text,
                                     fontSize = if (m.isEmoji) 32.sp else 16.sp,
                                     color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer
@@ -167,6 +204,37 @@ fun ChatPanel(
             }
 
             EmojiRow(onPick = onSendEmoji, modifier = Modifier.fillMaxWidth())
+
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = if (recording) androidx.compose.ui.graphics.Color(0xFFD6336C)
+                else MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
+                    .pointerInput(hasMic) {
+                        detectTapGestures(onPress = {
+                            if (!hasMic) {
+                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            } else {
+                                onRecordStart()
+                                val released = tryAwaitRelease()
+                                onRecordStop(released)
+                            }
+                        })
+                    },
+            ) {
+                Text(
+                    text = if (recording) s.recordingNow else s.holdToTalk,
+                    color = if (recording) androidx.compose.ui.graphics.Color.White
+                    else MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                )
+            }
 
             Row(
                 modifier = Modifier

@@ -284,6 +284,30 @@ class GameRepository {
 
     // ------------------------------------------------------------------- chat
 
+    /** Sends a voice message. The audio lives outside the room node so room updates stay small. */
+    suspend fun sendVoice(code: String, role: Role, audio: ByteArray, durationMs: Int): String {
+        val id = roomRef(code).child("chat").push().key ?: throw GameError(GameError.Kind.SEND_FAILED)
+        val b64 = android.util.Base64.encodeToString(audio, android.util.Base64.NO_WRAP)
+        db.reference.updateChildren(
+            mapOf(
+                "voices/$code/$id" to b64,
+                "rooms/$code/chat/$id" to mapOf(
+                    "by" to role.key,
+                    "text" to "\uD83C\uDFA4",
+                    "emoji" to false,
+                    "voiceMs" to durationMs,
+                ),
+            )
+        ).await()
+        return id
+    }
+
+    suspend fun fetchVoice(code: String, id: String): ByteArray? {
+        val b64 = db.reference.child("voices").child(code).child(id).get().await().value as? String
+            ?: return null
+        return android.util.Base64.decode(b64, android.util.Base64.NO_WRAP)
+    }
+
     suspend fun sendChat(code: String, role: Role, text: String, isEmoji: Boolean) {
         roomRef(code).child("chat").push().setValue(
             mapOf(
@@ -332,6 +356,7 @@ class GameRepository {
     }
 
     suspend fun deleteRoom(code: String) {
+        runCatching { db.reference.child("voices").child(code).removeValue().await() }
         roomRef(code).removeValue().await()
     }
 }
@@ -361,6 +386,7 @@ private fun DataSnapshot.toRoom(code: String): Room? {
             by = by,
             text = m.child("text").value as? String ?: "",
             isEmoji = m.child("emoji").value == true,
+            voiceMs = (m.child("voiceMs").value as? Number)?.toInt() ?: 0,
         )
     }.takeLast(100)
 

@@ -39,6 +39,8 @@ data class ChatMessage(
     val by: Role,
     val text: String,
     val isEmoji: Boolean,
+    /** Length of a voice message in ms (0 = not a voice message). */
+    val voiceMs: Int = 0,
 )
 
 data class Room(

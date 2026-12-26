@@ -185,6 +185,12 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
                     onSendText = vm::sendText,
                     onSendEmoji = vm::sendEmoji,
                     onClose = vm::closeChat,
+                    recording = state.recording,
+                    playingId = state.playingId,
+                    onRecordStart = vm::startRecording,
+                    onRecordStop = vm::stopRecording,
+                    onMicDenied = vm::micDenied,
+                    onPlay = vm::togglePlay,
                 )
             }
         }

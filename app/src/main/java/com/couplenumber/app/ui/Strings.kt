@@ -101,6 +101,11 @@ interface Strings {
     val close: String
     val sayHi: String
     val messageHint: String
+    val holdToTalk: String
+    val recordingNow: String
+    val micDenied: String
+    val voiceTooShort: String
+    val voiceFailed: String
     val send: String
 
     // ---- Avatar picker
@@ -227,6 +232,11 @@ object EnglishStrings : Strings {
     override val close = "Close"
     override val sayHi = "Say hi! 💕"
     override val messageHint = "Message"
+    override val holdToTalk = "🎤 Hold to talk"
+    override val recordingNow = "🔴 Recording… release to send"
+    override val micDenied = "Microphone permission is needed to send voice messages."
+    override val voiceTooShort = "Too short - hold the button while you speak."
+    override val voiceFailed = "Couldn't send or play the voice message."
     override val send = "Send"
 
     override val choosePicture = "Choose your picture"
@@ -349,6 +359,11 @@ object BurmeseStrings : Strings {
     override val close = "ပိတ်မယ်"
     override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
     override val messageHint = "စာရိုက်ပါ"
+    override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
+    override val recordingNow = "🔴 အသံသွင်းနေသည်… လွှတ်လိုက်ရင် ပို့မယ်"
+    override val micDenied = "အသံပို့ဖို့ မိုက်ခရိုဖုန်း ခွင့်ပြုချက် လိုပါတယ်။"
+    override val voiceTooShort = "တိုလွန်းတယ်၊ ပြောနေတုန်း ခလုတ်ကို ဖိထားပါ။"
+    override val voiceFailed = "အသံမက်ဆေ့ချ် ပို့/ဖွင့်လို့ မရပါ။"
     override val send = "ပို့မယ်"
 
     override val choosePicture = "ပုံရွေးပါ"
