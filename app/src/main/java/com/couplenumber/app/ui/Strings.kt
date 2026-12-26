@@ -102,6 +102,14 @@ interface Strings {
     val sayHi: String
     val messageHint: String
     val holdToTalk: String
+    val modeTens: String
+    val tensRule: String
+    fun roomTitleTens(code: String, timeSec: Int): String
+    val tensHint: String
+    val genderTitle: String
+    val genderMale: String
+    val genderFemale: String
+    val genderOther: String
     val doneButton: String
     val languageLabel: String
     val modeMatch: String
@@ -259,6 +267,15 @@ object EnglishStrings : Strings {
     override val sayHi = "Say hi! 💕"
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
+    override val modeTens = "Tens"
+    override val tensRule = "Take turns dragging a box over the board. If the numbers inside add up to exactly 10, they are cleared. Clearing more numbers at once is worth more points (3 numbers = 9, 4 = 16). The game ends when no box adds up to 10 any more."
+    override fun roomTitleTens(code: String, timeSec: Int) =
+        "Room $code · Tens" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override val tensHint = "Drag over numbers that add up to 10"
+    override val genderTitle = "Gender"
+    override val genderMale = "Male"
+    override val genderFemale = "Female"
+    override val genderOther = "Other"
     override val doneButton = "Done"
     override val languageLabel = "Language"
     override val modeMatch = "Number Match"
@@ -415,6 +432,15 @@ object BurmeseStrings : Strings {
     override val sayHi = "နှုတ်ဆက်လိုက်ပါ! 💕"
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
+    override val modeTens = "Tens"
+    override val tensRule = "ဘုတ်ပေါ်မှာ ကွက်ထောင့်မှန်ကို ဆွဲပါ။ အထဲက ဂဏန်းတွေ ပေါင်းရင် ၁၀ ဖြစ်ရင် ဖယ်ပေးပါတယ်။ တစ်ခါတည်း ပိုများများဖယ်ရင် မှတ်ပိုရပါတယ် (၃ လုံး = ၉ မှတ်၊ ၄ လုံး = ၁၆ မှတ်)။ ၁၀ ဖြစ်တဲ့ ကွက်မကျန်တော့ရင် ဂိမ်းပြီးပါတယ်။"
+    override fun roomTitleTens(code: String, timeSec: Int) =
+        "အခန်း $code · Tens" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
+    override val tensHint = "ပေါင်းရင် ၁၀ ဖြစ်တဲ့ ဂဏန်းတွေပေါ် ဆွဲပါ"
+    override val genderTitle = "ကျား/မ"
+    override val genderMale = "ကျား"
+    override val genderFemale = "မ"
+    override val genderOther = "အခြား"
     override val doneButton = "ပြီးပြီ"
     override val languageLabel = "ဘာသာစကား"
     override val modeMatch = "Number Match"

@@ -181,6 +181,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                                     GameMode.GUESS -> s.modeGuess
                                     GameMode.TILES -> s.modeTiles
                                     GameMode.MATCH -> s.modeMatch
+                                    GameMode.TENS -> s.modeTens
                                 }
                             )
                         },
@@ -203,9 +204,9 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (state.gameMode == GameMode.MATCH) {
+            } else if (state.gameMode == GameMode.MATCH || state.gameMode == GameMode.TENS) {
                 Text(
-                    s.matchRule,
+                    if (state.gameMode == GameMode.MATCH) s.matchRule else s.tensRule,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -532,6 +533,7 @@ fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
                         when (room.mode) {
                             GameMode.TILES -> s.modeTiles
                             GameMode.MATCH -> s.modeMatch
+                            GameMode.TENS -> s.modeTens
                             else -> s.digitNumbers(room.digits)
                         },
                         style = MaterialTheme.typography.bodyMedium,

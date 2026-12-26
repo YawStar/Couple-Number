@@ -5,6 +5,7 @@ import com.couplenumber.app.model.ChatMessage
 import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.MatchRules
+import com.couplenumber.app.model.TensRules
 import com.couplenumber.app.model.Guess
 import com.couplenumber.app.model.Phase
 import com.couplenumber.app.model.Role
@@ -114,6 +115,7 @@ class GameRepository {
         timeLimitSec: Int,
         mode: GameMode = GameMode.GUESS,
         tileCount: Int = GameRules.DEFAULT_TILE_COUNT,
+        hostGender: Int = 0,
     ): String {
         require(digits in GameRules.MIN_DIGITS..GameRules.MAX_DIGITS)
         repeat(5) {
@@ -129,9 +131,15 @@ class GameRepository {
                         "starter" to Role.HOST.key,
                         "players" to mapOf(Role.HOST.key to hostName),
                         "avatars" to mapOf(Role.HOST.key to hostAvatar),
+                        "genders" to mapOf(Role.HOST.key to hostGender),
                         "createdAt" to ServerValue.TIMESTAMP,
                 )
                 if (mode == GameMode.TILES) data["tiles"] = GameRules.randomTiles(tileCount)
+                if (mode == GameMode.TENS) {
+                    data["board"] = TensRules.initialBoard()
+                    data["scores"] = mapOf(Role.HOST.key to 0, Role.GUEST.key to 0)
+                    data["moves"] = 0
+                }
                 if (mode == GameMode.MATCH) {
                     data["board"] = MatchRules.initialBoard()
                     data["addsLeft"] = MatchRules.ADDS
@@ -146,7 +154,7 @@ class GameRepository {
     }
 
     /** Joins as the guest. Throws [GameError] if the room doesn't exist or is taken. */
-    suspend fun joinRoom(code: String, guestName: String, guestAvatar: Int) {
+    suspend fun joinRoom(code: String, guestName: String, guestAvatar: Int, guestGender: Int = 0) {
         val ref = roomRef(code)
         val snapshot = ref.get().await()
         if (!snapshot.exists()) throw GameError(GameError.Kind.ROOM_NOT_FOUND, code)
@@ -162,10 +170,11 @@ class GameRepository {
         }
         val updates = hashMapOf<String, Any?>(
             "avatars/guest" to guestAvatar,
+            "genders/guest" to guestGender,
             "guestVersion" to BuildConfig.VERSION_CODE,
         )
         val joinedMode = GameMode.fromKey(snapshot.child("mode").value as? String)
-        if (joinedMode == GameMode.TILES || joinedMode == GameMode.MATCH) {
+        if (joinedMode != GameMode.GUESS) {
             // These games have no secret numbers to set up: start right away.
             val starter = Role.fromKey(snapshot.child("starter").value as? String) ?: Role.HOST
             updates["status"] = Phase.PLAYING.key
@@ -271,6 +280,7 @@ class GameRepository {
             hashMapOf<String, Any?>(
                 "players/guest" to null,
                 "avatars/guest" to null,
+                "genders/guest" to null,
                 "guestVersion" to null,
                 "presence/guest" to null,
                 "presence/guestSeen" to null,
@@ -365,6 +375,45 @@ class GameRepository {
         updates["turn"] = null
         updates["winner"] = winner?.key
         if (winner != null) updates["wins/${winner.key}"] = room.winsOf(winner) + 1
+    }
+
+    /** Tens: clears the rectangle [rect] if its numbers add up to 10. */
+    suspend fun tensPlay(room: Room, role: Role, rect: TensRules.Rect) {
+        val q = rect.normalized()
+        if (!TensRules.isValid(room.board, q)) return
+        val gained = TensRules.points(TensRules.count(room.board, q))
+        val board = TensRules.remove(room.board, q)
+        val mine = room.scoreOf(role) + gained
+        val updates = hashMapOf<String, Any?>(
+            "board" to board,
+            "scores/${role.key}" to mine,
+            "moves" to room.moves + 1,
+            "last" to q.encode(),
+            "lastBy" to role.key,
+        )
+        if (!TensRules.hasMove(board)) finishByScore(updates, room, mine, room.scoreOf(role.other), role)
+        else {
+            updates["turn"] = role.other.key
+            updates["turnStartedAt"] = serverNow()
+        }
+        roomRef(room.code).updateChildren(updates).await()
+    }
+
+    suspend fun rematchTens(code: String, newStarter: Role) {
+        roomRef(code).updateChildren(
+            hashMapOf<String, Any?>(
+                "board" to TensRules.initialBoard(),
+                "scores" to mapOf(Role.HOST.key to 0, Role.GUEST.key to 0),
+                "moves" to 0,
+                "last" to null,
+                "lastBy" to null,
+                "status" to Phase.PLAYING.key,
+                "starter" to newStarter.key,
+                "winner" to null,
+                "turn" to newStarter.key,
+                "turnStartedAt" to serverNow(),
+            )
+        ).await()
     }
 
     suspend fun rematchMatch(code: String, newStarter: Role) {
@@ -567,6 +616,8 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         guestName = child("players").child("guest").value as? String,
         hostAvatar = (child("avatars").child("host").value as? Number)?.toInt() ?: 0,
         guestAvatar = (child("avatars").child("guest").value as? Number)?.toInt() ?: 0,
+        hostGender = (child("genders").child("host").value as? Number)?.toInt() ?: 0,
+        guestGender = (child("genders").child("guest").value as? Number)?.toInt() ?: 0,
         hostSecret = child("secrets").child("host").value as? String,
         guestSecret = child("secrets").child("guest").value as? String,
         turn = Role.fromKey(child("turn").value as? String),

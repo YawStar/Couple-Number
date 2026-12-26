@@ -14,11 +14,24 @@ enum class Role(val key: String) {
     }
 }
 
+/** Profile gender, shown as a small sign next to the name. NONE = not chosen. */
+enum class Gender(val code: Int, val symbol: String) {
+    NONE(0, ""),
+    MALE(1, "♂"),
+    FEMALE(2, "♀"),
+    OTHER(3, "⚧");
+
+    companion object {
+        fun fromCode(code: Int?): Gender = entries.firstOrNull { it.code == code } ?: NONE
+    }
+}
+
 /** The two ways to play. Names shown to players come from Strings. */
 enum class GameMode(val key: String) {
     GUESS("guess"),   // guess the partner's secret number
     TILES("tiles"),   // pick hidden tiles, highest total wins
-    MATCH("match");   // clear pairs from a shared number board, most points wins   // pick hidden tiles, highest total wins
+    MATCH("match"),   // clear pairs from a shared number board, most points wins
+    TENS("tens");     // drag rectangles that add up to 10 on a shared board   // pick hidden tiles, highest total wins
 
     companion object {
         fun fromKey(key: String?): GameMode = entries.firstOrNull { it.key == key } ?: GUESS
@@ -98,12 +111,16 @@ data class Room(
     val moves: Int = 0,
     val lastMove: String = "",
     val lastBy: Role? = null,
+    val hostGender: Int = 0,
+    val guestGender: Int = 0,
 ) {
+    fun genderOf(role: Role): Gender = Gender.fromCode(if (role == Role.HOST) hostGender else guestGender)
+
     val tileCount: Int get() = tiles.length
 
     /** Total of the numbers on the tiles this player has taken. */
     fun scoreOf(role: Role): Int =
-        if (mode == GameMode.MATCH) (if (role == Role.HOST) scoreHost else scoreGuest)
+        if (mode == GameMode.MATCH || mode == GameMode.TENS) (if (role == Role.HOST) scoreHost else scoreGuest)
         else picks.filterValues { it == role }.keys.sumOf { (tiles.getOrNull(it) ?: '0') - '0' }
 
     /** Guesses + tile picks so far; changes whenever somebody makes a move. */

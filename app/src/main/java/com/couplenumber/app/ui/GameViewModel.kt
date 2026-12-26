@@ -10,6 +10,7 @@ import com.couplenumber.app.data.SessionStore
 import com.couplenumber.app.model.GameMode
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.MatchRules
+import com.couplenumber.app.model.TensRules
 import com.couplenumber.app.model.Phase
 import com.couplenumber.app.model.Role
 import com.couplenumber.app.model.Room
@@ -34,6 +35,7 @@ data class UiState(
     val avatarInput: Int = 0,
     val lang: Lang = Lang.EN,
     val timeLimitInput: Int = 30,
+    val genderInput: Int = 0,
     val profileDone: Boolean = true,
     val soundOn: Boolean = true,
     val vibrationOn: Boolean = true,
@@ -91,6 +93,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             avatarInput = store.avatar,
             timeLimitInput = store.timeLimit,
             lang = Lang.fromCode(store.language),
+            genderInput = store.gender,
             profileDone = store.profileDone,
             soundOn = store.soundOn,
             vibrationOn = store.vibrationOn,
@@ -302,6 +305,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(profileDone = true) }
     }
 
+    fun onGenderChange(code: Int) {
+        store.gender = code
+        _state.update { it.copy(genderInput = code) }
+    }
+
     fun onAvatarChange(index: Int) {
         store.avatar = index
         _state.update { it.copy(avatarInput = index) }
@@ -337,7 +345,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val name = s.nameInput.trim()
         if (name.isEmpty()) return post(txt.msgEnterName)
         launchBusy {
-            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput, s.gameMode, s.tileCount)
+            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput, s.gameMode, s.tileCount, s.genderInput)
             store.name = name
             val session = Session(code, Role.HOST)
             store.saveSession(session)
@@ -351,7 +359,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (name.isEmpty()) return post(txt.msgEnterName)
         if (s.codeInput.length != RoomCodes.LENGTH) return post(txt.msgEnterCode)
         launchBusy {
-            repo.joinRoom(s.codeInput, name, s.avatarInput)
+            repo.joinRoom(s.codeInput, name, s.avatarInput, s.genderInput)
             store.name = name
             val session = Session(s.codeInput, Role.GUEST)
             store.saveSession(session)
@@ -445,6 +453,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Tens: the player released a dragged rectangle. */
+    fun onTensPlay(rect: TensRules.Rect) {
+        val s = _state.value
+        val room = s.room ?: return
+        val role = s.session?.role ?: return
+        if (room.mode != GameMode.TENS || room.phase != Phase.PLAYING || room.turn != role || s.busy) return
+        if (!TensRules.isValid(room.board, rect)) return
+        launchBusy { repo.tensPlay(room, role, rect) }
+    }
+
     /** Number Match "+" button. */
     fun onMatchAdd() {
         val s = _state.value
@@ -462,6 +480,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             when (room.mode) {
                 GameMode.TILES -> repo.rematchTiles(room.code, room.starter.other, room.tileCount)
                 GameMode.MATCH -> repo.rematchMatch(room.code, room.starter.other)
+                GameMode.TENS -> repo.rematchTens(room.code, room.starter.other)
                 else -> repo.rematch(room.code, room.starter.other)
             }
             _state.update { it.copy(input = "") }

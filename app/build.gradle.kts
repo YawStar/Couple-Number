@@ -24,8 +24,8 @@ android {
         applicationId = "com.yawstar.couplenumber"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.1.6"
+        versionCode = 10
+        versionName = "0.2.0"
 
         manifestPlaceholders["inviteHost"] = inviteHost
         buildConfigField("String", "INVITE_HOST", "\"$inviteHost\"")
