@@ -134,6 +134,7 @@ interface Strings {
     fun notifYourTurn(partner: String): String
     fun notifJoined(partner: String): String
     val notifStart: String
+    fun keepAliveText(code: String): String
     val notifWin: String
     val notifLose: String
     fun notifMessage(partner: String): String
@@ -305,6 +306,7 @@ object EnglishStrings : Strings {
     override fun notifYourTurn(partner: String) = "$partner played. It's your turn! 💕"
     override fun notifJoined(partner: String) = "$partner joined the room."
     override val notifStart = "The game has started!"
+    override fun keepAliveText(code: String) = "Room $code is connected · alerts are on"
     override val notifWin = "You won! 🎉"
     override val notifLose = "Game over - your partner won."
     override fun notifMessage(partner: String) = "$partner sent you a message."
@@ -472,6 +474,7 @@ object BurmeseStrings : Strings {
     override fun notifYourTurn(partner: String) = "$partner ကစားပြီးပြီ၊ သင့်အလှည့်ပါ! 💕"
     override fun notifJoined(partner: String) = "$partner room ထဲ ဝင်လာပါပြီ။"
     override val notifStart = "ဂိမ်း စပါပြီ!"
+    override fun keepAliveText(code: String) = "အခန်း $code ချိတ်ဆက်ထားသည် · သတိပေးချက် ဖွင့်ထားသည်"
     override val notifWin = "နိုင်ပါပြီ! 🎉"
     override val notifLose = "ဂိမ်းပြီးပါပြီ၊ Partner နိုင်သွားတယ်။"
     override fun notifMessage(partner: String) = "$partner က စာပို့ထားတယ်။"

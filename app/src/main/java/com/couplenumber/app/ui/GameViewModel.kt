@@ -529,6 +529,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     // -------------------------------------------------------------- internals
 
     private fun startObserving(session: Session) {
+        KeepAliveService.start(getApplication<Application>(), txt.appTitle, txt.keepAliveText(session.code))
         observeJob?.cancel()
         chatInitialized = false
         seenChatId = null
@@ -731,6 +732,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeSession(message: String?) {
+        KeepAliveService.stop(getApplication<Application>())
         notifier.cancelAll()
         recorder.cancel()
         player.stop()

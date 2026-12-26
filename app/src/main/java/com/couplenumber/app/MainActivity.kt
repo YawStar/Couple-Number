@@ -3,19 +3,19 @@ package com.couplenumber.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Modifier
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import com.couplenumber.app.model.RoomCodes
 import com.couplenumber.app.ui.AppRoot
 import com.couplenumber.app.ui.CoupleNumberTheme
@@ -25,7 +25,16 @@ import com.google.firebase.FirebaseApp
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: GameViewModel by viewModels()
+    // Owned by the Application so it survives closing the screen (see CoupleApp).
+    private val viewModel: GameViewModel by lazy {
+        ViewModelProvider(
+            application as CoupleApp,
+            ViewModelProvider.AndroidViewModelFactory.getInstance(application),
+        )[GameViewModel::class.java]
+    }
+
+    private val requestPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,8 +61,7 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
-                .launch(Manifest.permission.POST_NOTIFICATIONS)
+            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
         setContent {
@@ -84,9 +92,9 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Invite links:
- *  - https://<inviteHost>/join/ABC123   (clickable everywhere; needs Firebase Hosting, see README)
- *  - couplenumber://join/ABC123         (works only where the chat app makes it tappable)
+- Invite links:
+-  - https://<inviteHost>/join/ABC123   (clickable everywhere; needs Firebase Hosting, see README)
+-  - couplenumber://join/ABC123         (works only where the chat app makes it tappable)
  */
 object DeepLink {
     private const val SCHEME = "couplenumber"
@@ -99,7 +107,7 @@ object DeepLink {
 
     fun parseCode(uri: Uri): String? {
         val accepted = uri.scheme == SCHEME ||
-            (uri.scheme == "https" && uri.host.equals(BuildConfig.INVITE_HOST, ignoreCase = true))
+                (uri.scheme == "https" && uri.host.equals(BuildConfig.INVITE_HOST, ignoreCase = true))
         if (!accepted) return null
         val segment = uri.lastPathSegment ?: return null
         return RoomCodes.normalize(segment).takeIf { it.length == RoomCodes.LENGTH }
