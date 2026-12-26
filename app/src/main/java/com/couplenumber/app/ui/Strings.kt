@@ -258,7 +258,7 @@ object EnglishStrings : Strings {
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
     override val modeMatch = "Number Match"
-    override val matchRule = "Take turns removing pairs of numbers that are equal or add up to 10 (next to each other, same column, diagonal, or with only empty cells between). Each pair scores 10. Clear the board - the higher score wins!"
+    override val matchRule = "Take turns removing pairs of numbers that are equal or add up to 10 (next to each other, same column, diagonal, or with only empty cells between). Each pair scores the two numbers added together (9+9 = 18), and emptying a whole row gives +20. Clear the board - the higher score wins!"
     override fun roomTitleMatch(code: String, timeSec: Int) =
         "Room $code · Number Match" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
     override val matchNoMoves = "No moves left! Tap + to add more numbers."
@@ -412,7 +412,7 @@ object BurmeseStrings : Strings {
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
     override val modeMatch = "Number Match"
-    override val matchRule = "တူတဲ့ ဂဏန်း ဒါမှမဟုတ် ပေါင်းရင် ၁၀ ဖြစ်တဲ့ ဂဏန်းနှစ်လုံးကို တစ်လှည့်စီ ဖယ်ပါ (ဘေးချင်းကပ်၊ အပေါ်အောက်၊ ထောင့်ဖြတ်၊ ကြားထဲမှာ ကွက်လပ်ပဲရှိရင်လည်း ရ)။ တစ်တွဲကို ၁၀ မှတ်။ ဘုတ်ကို ရှင်းနိုင်တဲ့အထိ ကစားပြီး ရမှတ်များသူ နိုင်ပါတယ်!"
+    override val matchRule = "တူတဲ့ ဂဏန်း ဒါမှမဟုတ် ပေါင်းရင် ၁၀ ဖြစ်တဲ့ ဂဏန်းနှစ်လုံးကို တစ်လှည့်စီ ဖယ်ပါ (ဘေးချင်းကပ်၊ အပေါ်အောက်၊ ထောင့်ဖြတ်၊ ကြားထဲမှာ ကွက်လပ်ပဲရှိရင်လည်း ရ)။ တစ်တွဲရဲ့ မှတ်က ဂဏန်းနှစ်လုံး ပေါင်းလဒ် (9+9 = 18)၊ တန်းတစ်ခုလုံး ရှင်းနိုင်ရင် +၂၀ ရပါတယ်။ ဘုတ်ကို ရှင်းနိုင်တဲ့အထိ ကစားပြီး ရမှတ်များသူ နိုင်ပါတယ်!"
     override fun roomTitleMatch(code: String, timeSec: Int) =
         "အခန်း $code · Number Match" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
     override val matchNoMoves = "တွဲစရာ မကျန်တော့ပါ! + ကိုနှိပ်ပြီး ဂဏန်းတွေ ထပ်ဖြည့်ပါ။"

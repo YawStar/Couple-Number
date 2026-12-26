@@ -10,7 +10,7 @@ object MatchRules {
     const val COLS = 9
     const val START_CELLS = 27
     const val ADDS = 3
-    const val PAIR_POINTS = 10
+    const val ROW_BONUS = 20
     const val EMPTY = 'x'
 
     /** Two cells pair up if they are equal or add up to 10. */
@@ -56,6 +56,23 @@ object MatchRules {
             }
         }
         return false
+    }
+
+    /**
+     * Points for removing [a] and [b] from [board]: the two numbers added together
+     * (equal pair 5+5 = 10, 9+9 = 18; a sum-10 pair is always 10), plus [ROW_BONUS] for each
+     * row this move empties completely.
+     */
+    fun pairPoints(board: String, a: Int, b: Int): Int {
+        val after = remove(board, a, b)
+        var points = (board[a] - '0') + (board[b] - '0')
+        for (r in setOf(a / COLS, b / COLS)) {
+            val range = r * COLS until minOf(board.length, (r + 1) * COLS)
+            val wasEmpty = range.all { board[it] == EMPTY }
+            val nowEmpty = range.all { after[it] == EMPTY }
+            if (!wasEmpty && nowEmpty) points += ROW_BONUS
+        }
+        return points
     }
 
     fun isCleared(board: String): Boolean = board.all { it == EMPTY }

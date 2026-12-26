@@ -313,7 +313,7 @@ class GameRepository {
     suspend fun matchRemove(room: Room, role: Role, i: Int, j: Int) {
         if (!MatchRules.canMatch(room.board, i, j)) return
         val board = MatchRules.remove(room.board, i, j)
-        val mine = room.scoreOf(role) + MatchRules.PAIR_POINTS
+        val mine = room.scoreOf(role) + MatchRules.pairPoints(room.board, i, j)
         val updates = hashMapOf<String, Any?>(
             "board" to board,
             "scores/${role.key}" to mine,
