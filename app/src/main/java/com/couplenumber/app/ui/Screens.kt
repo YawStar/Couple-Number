@@ -71,6 +71,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -79,16 +80,31 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Lang.entries.forEach { l ->
+                FilterChip(
+                    selected = state.lang == l,
+                    onClick = { vm.onLanguageChange(l) },
+                    label = { Text(l.label) },
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("💕", fontSize = 48.sp)
             Text(
-                "Couple Number",
+                s.appTitle,
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "Guess your partner's secret number, wherever you are.",
+                s.tagline,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -97,7 +113,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
 
         // ---- Profile (picture + name)
         var showPicker by rememberSaveable { mutableStateOf(false) }
-        SectionCard(title = "Your profile") {
+        SectionCard(title = s.profileTitle) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -119,7 +135,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 OutlinedTextField(
                     value = state.nameInput,
                     onValueChange = vm::onNameChange,
-                    label = { Text("Name") },
+                    label = { Text(s.nameLabel) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(
@@ -129,7 +145,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 )
             }
             Text(
-                "Tap the picture to change it.",
+                s.tapPictureHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -152,9 +168,9 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
         }
 
         // ---- Create room
-        SectionCard(title = "Create a room") {
+        SectionCard(title = s.createRoomTitle) {
             Text(
-                "How many digits will you play with? (${GameRules.MIN_DIGITS}–${GameRules.MAX_DIGITS})",
+                s.digitsQuestion(GameRules.MIN_DIGITS, GameRules.MAX_DIGITS),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -173,18 +189,18 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                     modifier = Modifier.padding(start = 12.dp),
                 )
             }
-            Text("Time per turn", style = MaterialTheme.typography.bodyMedium)
+            Text(s.timePerTurn, style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GameRules.TIME_LIMIT_OPTIONS.forEach { sec ->
                     FilterChip(
                         selected = state.timeLimitInput == sec,
                         onClick = { vm.onTimeLimitChange(sec) },
-                        label = { Text(if (sec == 0) "No limit" else "${sec}s") },
+                        label = { Text(if (sec == 0) s.noLimit else s.secondsShort(sec)) },
                     )
                 }
             }
             Text(
-                "If time runs out, the turn is skipped.",
+                s.timeoutHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -195,14 +211,14 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-            ) { Text("Create room & invite partner") }
+            ) { Text(s.createRoomButton) }
         }
 
         // ---- Join room
-        SectionCard(title = "Join a room") {
+        SectionCard(title = s.joinRoomTitle) {
             if (state.fromInvite && state.codeInput.length == RoomCodes.LENGTH) {
                 Text(
-                    "Invite link received! Enter your name above and tap Join.",
+                    s.inviteReceived,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
@@ -211,7 +227,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
             OutlinedTextField(
                 value = state.codeInput,
                 onValueChange = vm::onCodeChange,
-                label = { Text("Room code (or paste invite link)") },
+                label = { Text(s.roomCodeLabel) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 textStyle = MaterialTheme.typography.titleLarge.copy(
@@ -230,7 +246,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-            ) { Text("Join") }
+            ) { Text(s.joinButton) }
         }
 
         if (state.busy) {
@@ -240,7 +256,7 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("  Connecting…", style = MaterialTheme.typography.bodyMedium)
+                Text("  ${s.connecting}", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -264,6 +280,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 fun ConnectingScreen(vm: GameViewModel, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -271,9 +288,9 @@ fun ConnectingScreen(vm: GameViewModel, modifier: Modifier = Modifier) {
     ) {
         CircularProgressIndicator()
         Spacer(Modifier.height(16.dp))
-        Text("Connecting to the room…", style = MaterialTheme.typography.bodyLarge)
+        Text(s.connectingRoom, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
-        TextButton(onClick = vm::leaveRoom) { Text("Cancel") }
+        TextButton(onClick = vm::leaveRoom) { Text(s.cancel) }
     }
 }
 
@@ -281,6 +298,7 @@ fun ConnectingScreen(vm: GameViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var copied by rememberSaveable { mutableStateOf(false) }
@@ -295,7 +313,7 @@ fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
     ) {
         if (role == Role.HOST) {
             Text(
-                "Room ready!",
+                s.roomReady,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -309,7 +327,7 @@ fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        "ROOM CODE",
+                        s.roomCodeCaps,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -322,7 +340,7 @@ fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        "${room.digits}-digit numbers",
+                        s.digitNumbers(room.digits),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -330,50 +348,48 @@ fun LobbyScreen(room: Room, role: Role, modifier: Modifier = Modifier) {
             }
             Button(
                 colors = brandButtonColors(),
-                onClick = { shareInvite(context, room.code, room.hostName) },
+                onClick = { shareInvite(context, room.code, room.hostName, s) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-            ) { Text("Send invite link") }
+            ) { Text(s.sendInviteLink) }
             OutlinedButton(
                 onClick = {
                     clipboard.setText(AnnotatedString(room.code))
                     copied = true
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (copied) "Code copied ✓" else "Copy room code") }
+            ) { Text(if (copied) s.codeCopied else s.copyRoomCode) }
 
             Spacer(Modifier.height(8.dp))
             CircularProgressIndicator()
             Text(
-                "Waiting for your partner to join…",
+                s.waitingPartnerJoin,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
         } else {
             AvatarImage(room.hostAvatar, 88.dp)
             CircularProgressIndicator()
-            Text("Joining ${room.hostName}'s room…", style = MaterialTheme.typography.bodyLarge)
+            Text(s.joiningRoom(room.hostName), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
 
-private fun shareInvite(context: Context, code: String, hostName: String) {
-    val text = "💕 $hostName invited you to play Couple Number!\n" +
-        "Room code: $code\n" +
-        "Open this link to join: ${DeepLink.build(code)}\n" +
-        "(If the link doesn't open, open the app and type the room code.)"
+private fun shareInvite(context: Context, code: String, hostName: String, s: Strings) {
+    val text = s.shareText(hostName, code, DeepLink.build(code))
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(send, "Invite your partner"))
+    context.startActivity(Intent.createChooser(send, s.shareChooserTitle))
 }
 
 // ================================================================== SETUP
 
 @Composable
 fun SetupScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     val mySecret = room.secretOf(role)
     val partner = room.nameOf(role.other)
     var reveal by rememberSaveable { mutableStateOf(false) }
@@ -389,13 +405,12 @@ fun SetupScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modif
 
         if (mySecret == null) {
             Text(
-                "Choose your secret number",
+                s.chooseSecret,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "Pick ${room.digits} digits (0–9). Digits can repeat, e.g. " +
-                    "${"0".repeat(room.digits)}. $partner will try to guess it.",
+                s.pickDigits(room.digits, "0".repeat(room.digits), partner),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -407,7 +422,7 @@ fun SetupScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modif
             NumPad(
                 keysEnabled = !state.busy,
                 canSubmit = !state.busy && GameRules.isValidNumber(state.input, room.digits),
-                submitLabel = "Set",
+                submitLabel = s.setButton,
                 onDigit = vm::onDigit,
                 onBackspace = vm::onBackspace,
                 onSubmit = vm::submitSecret,
@@ -415,15 +430,15 @@ fun SetupScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modif
             )
         } else {
             Spacer(Modifier.weight(1f))
-            Text("Your number is locked in 🔒", style = MaterialTheme.typography.titleLarge)
+            Text(s.numberLocked, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
             DigitBoxes(mySecret, room.digits, masked = !reveal, showCursor = false)
-            TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide" else "Show my number") }
+            TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) s.hide else s.showMyNumber) }
             Spacer(Modifier.height(24.dp))
             CircularProgressIndicator()
             Spacer(Modifier.height(12.dp))
             Text(
-                "Waiting for $partner to choose their number…",
+                s.waitingPartnerNumber(partner),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
@@ -436,6 +451,7 @@ fun SetupScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modif
 
 @Composable
 fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     val myTurn = room.turn == role
     val partner = room.nameOf(role.other)
     var reveal by rememberSaveable { mutableStateOf(false) }
@@ -457,7 +473,7 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
         ) {
             val mine = room.secretOf(role).orEmpty()
             Text(
-                "My number: " + if (reveal) mine else "•".repeat(room.digits),
+                s.myNumber + ": " + if (reveal) mine else "•".repeat(room.digits),
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace,
             )
@@ -465,7 +481,7 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
                 onClick = { reveal = !reveal },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.height(32.dp),
-            ) { Text(if (reveal) "Hide" else "Show") }
+            ) { Text(if (reveal) s.hide else s.show) }
         }
 
         GuessList(room, role, Modifier.weight(1f))
@@ -476,7 +492,7 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
         NumPad(
             keysEnabled = !state.busy,
             canSubmit = myTurn && !state.busy && GameRules.isValidNumber(state.input, room.digits),
-            submitLabel = "Guess",
+            submitLabel = s.guessButton,
             onDigit = vm::onDigit,
             onBackspace = vm::onBackspace,
             onSubmit = vm::submitGuess,
@@ -491,6 +507,7 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
  */
 @Composable
 private fun TurnBanner(room: Room, myTurn: Boolean, partner: String, vm: GameViewModel) {
+    val s = LocalStrings.current
     val limitMs = room.timeLimitSec * 1000L
     var remainingMs by remember { mutableLongStateOf(limitMs) }
 
@@ -524,14 +541,14 @@ private fun TurnBanner(room: Room, myTurn: Boolean, partner: String, vm: GameVie
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = if (myTurn) "Your turn!" else "$partner's turn",
+                    text = if (myTurn) s.yourTurn else s.partnerTurn(partner),
                     modifier = Modifier.align(Alignment.Center),
                     fontWeight = FontWeight.SemiBold,
                     color = foreground,
                 )
                 if (limitMs > 0L) {
                     Text(
-                        text = "${(remainingMs + 999) / 1000}s",
+                        text = s.secondsShort(((remainingMs + 999) / 1000).toInt()),
                         modifier = Modifier.align(Alignment.CenterEnd),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
@@ -557,9 +574,10 @@ private fun TurnBanner(room: Room, myTurn: Boolean, partner: String, vm: GameVie
 
 @Composable
 fun FinishedScreen(room: Room, role: Role, vm: GameViewModel, busy: Boolean, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     val winner = room.winner
     val iWon = winner == role
-    val winnerName = winner?.let { room.nameOf(it) } ?: "Nobody"
+    val winnerName = winner?.let { room.nameOf(it) } ?: s.nobody
     val tries = room.guesses.count { it.by == winner }
     val partnerGone = room.partnerLeft(role)
 
@@ -573,19 +591,19 @@ fun FinishedScreen(room: Room, role: Role, vm: GameViewModel, busy: Boolean, mod
         AvatarImage(winner?.let { room.avatarOf(it) } ?: 0, 96.dp)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (iWon) "🎉 You win!" else "$winnerName wins! 💘",
+            if (iWon) s.youWin else s.partnerWins(winnerName),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
         Text(
-            "Cracked the number in $tries ${if (tries == 1) "guess" else "guesses"}",
+            s.crackedIn(tries),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "Score:  You ${room.winsOf(role)} – ${room.winsOf(role.other)} ${room.nameOf(role.other)}",
+            s.scoreLine(room.winsOf(role), room.winsOf(role.other), room.nameOf(role.other)),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -599,7 +617,7 @@ fun FinishedScreen(room: Room, role: Role, vm: GameViewModel, busy: Boolean, mod
                 for (r in listOf(Role.HOST, Role.GUEST)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
-                            "${room.nameOf(r)}${if (r == role) " (you)" else ""}'s number",
+                            s.numberOf(room.nameOf(r), r == role),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
@@ -619,7 +637,7 @@ fun FinishedScreen(room: Room, role: Role, vm: GameViewModel, busy: Boolean, mod
 
         if (partnerGone) {
             Text(
-                "${room.nameOf(role.other)} has left the room.",
+                s.partnerLeftNotice(room.nameOf(role.other)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -631,14 +649,14 @@ fun FinishedScreen(room: Room, role: Role, vm: GameViewModel, busy: Boolean, mod
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-            ) { Text("Play again") }
+            ) { Text(s.playAgain) }
         }
         OutlinedButton(
             onClick = vm::leaveRoom,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp),
-        ) { Text("Leave room") }
+        ) { Text(s.leaveRoom) }
     }
 }
 
@@ -669,6 +687,7 @@ private fun PlayerChip(
     active: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val s = LocalStrings.current
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
@@ -690,7 +709,7 @@ private fun PlayerChip(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    (if (isYou) "You" else "Partner") + "  🏆 $wins",
+                    (if (isYou) s.youLabel else s.partnerLabel) + "  🏆 $wins",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

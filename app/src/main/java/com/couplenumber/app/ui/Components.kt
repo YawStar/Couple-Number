@@ -148,6 +148,7 @@ private fun KeyButton(label: String, modifier: Modifier, enabled: Boolean, onCli
 /** Chat-style history of every guess in the round. My guesses on the right, partner's on the left. */
 @Composable
 fun GuessList(room: Room, me: Role, modifier: Modifier = Modifier) {
+    val s = LocalStrings.current
     val listState = rememberLazyListState()
     LaunchedEffect(room.guesses.size) {
         if (room.guesses.isNotEmpty()) listState.animateScrollToItem(room.guesses.lastIndex)
@@ -160,7 +161,7 @@ fun GuessList(room: Room, me: Role, modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                "No guesses yet.",
+                s.noGuessesYet,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -192,7 +193,7 @@ fun GuessList(room: Room, me: Role, modifier: Modifier = Modifier) {
                         ) {
                         AvatarImage(room.avatarOf(g.by), 22.dp)
                         Text(
-                            text = if (mine) "You" else room.nameOf(g.by),
+                            text = if (mine) s.youShort else room.nameOf(g.by),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSecondaryContainer,
@@ -208,7 +209,7 @@ fun GuessList(room: Room, me: Role, modifier: Modifier = Modifier) {
                             else MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Text(
-                            text = "${g.correct} correct",
+                            text = s.correctCount(g.correct),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer
@@ -245,9 +246,10 @@ fun AvatarImage(index: Int, size: Dp, modifier: Modifier = Modifier) {
 /** Pop-up grid of all avatars. Tapping one selects it straight away. */
 @Composable
 fun AvatarPickerDialog(selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choose your picture") },
+        title = { Text(s.choosePicture) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -283,6 +285,6 @@ fun AvatarPickerDialog(selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(s.done) } },
     )
 }

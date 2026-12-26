@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,16 @@ import com.couplenumber.app.model.Room
 @Composable
 fun AppRoot(vm: GameViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
+    CoupleNumberTheme(lang = state.lang) {
+        CompositionLocalProvider(LocalStrings provides Strings.of(state.lang)) {
+            AppContent(state, vm)
+        }
+    }
+}
+
+@Composable
+private fun AppContent(state: UiState, vm: GameViewModel) {
+    val s = LocalStrings.current
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(state.message) {
@@ -75,7 +86,7 @@ fun AppRoot(vm: GameViewModel) {
                 if (session != null && !state.connected) {
                     Surface(color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            "You're offline – reconnecting…",
+                            s.offlineBanner,
                             color = MaterialTheme.colorScheme.onError,
                             modifier = Modifier.padding(6.dp),
                             style = MaterialTheme.typography.labelMedium,
@@ -89,6 +100,7 @@ fun AppRoot(vm: GameViewModel) {
 
 @Composable
 private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewModel) {
+    val s = LocalStrings.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -101,8 +113,7 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                "Room ${room.code} · ${room.digits} digits" +
-                    if (room.timeLimitSec > 0) " · ${room.timeLimitSec}s" else "",
+                s.roomTitle(room.code, room.digits, room.timeLimitSec),
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -125,7 +136,7 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
                     )
                 }
             }
-            TextButton(onClick = { confirmLeave = true }) { Text("Leave") }
+            TextButton(onClick = { confirmLeave = true }) { Text(s.leave) }
         }
 
         if (state.emojiBarOpen && !state.chatOpen) {
@@ -167,16 +178,16 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
-            title = { Text("Leave this room?") },
-            text = { Text("The current game will end for you.") },
+            title = { Text(s.leaveDialogTitle) },
+            text = { Text(s.leaveDialogText) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmLeave = false
                     vm.leaveRoom()
-                }) { Text("Leave", fontWeight = FontWeight.Bold) }
+                }) { Text(s.leave, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text("Stay") }
+                TextButton(onClick = { confirmLeave = false }) { Text(s.stay) }
             },
         )
     }
@@ -184,10 +195,10 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
     if (room.partnerLeft(role) && room.phase != Phase.FINISHED) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("${room.nameOf(role.other)} left the room") },
-            text = { Text("The game can't continue. Go back to the start screen to create or join a new room.") },
+            title = { Text(s.partnerLeftTitle(room.nameOf(role.other))) },
+            text = { Text(s.partnerLeftText) },
             confirmButton = {
-                TextButton(onClick = vm::leaveRoom) { Text("Back to start", fontWeight = FontWeight.Bold) }
+                TextButton(onClick = vm::leaveRoom) { Text(s.backToStart, fontWeight = FontWeight.Bold) }
             },
         )
     }
@@ -196,6 +207,7 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
 /** Shown instead of the game when app/google-services.json is missing. */
 @Composable
 fun FirebaseSetupScreen() {
+    val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -203,14 +215,9 @@ fun FirebaseSetupScreen() {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
-        Text("Firebase is not set up yet", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(s.firebaseTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Online play needs your own free Firebase project.\n\n" +
-                "1. Create a Firebase project and add an Android app with the package name com.couplenumber.app.\n" +
-                "2. Download google-services.json and put it in the project's app/ folder.\n" +
-                "3. Create a Realtime Database and paste the rules from database.rules.json.\n" +
-                "4. Rebuild and run the app again.\n\n" +
-                "See README.md for the full steps.",
+            s.firebaseBody,
             style = MaterialTheme.typography.bodyLarge,
         )
     }

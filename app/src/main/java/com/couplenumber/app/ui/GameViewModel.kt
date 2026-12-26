@@ -29,6 +29,7 @@ data class UiState(
     // Home screen inputs
     val nameInput: String = "",
     val avatarInput: Int = 0,
+    val lang: Lang = Lang.EN,
     val timeLimitInput: Int = 30,
 
     // Chat / reactions
@@ -59,7 +60,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = GameRepository()
     private val store = SessionStore(app)
 
-    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar, timeLimitInput = store.timeLimit))
+    /** Text in the language currently chosen. */
+    private val txt: Strings get() = Strings.of(_state.value.lang)
+
+    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar, timeLimitInput = store.timeLimit, lang = Lang.fromCode(store.language)))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var observeJob: Job? = null
@@ -122,7 +126,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 // timed out: the message stays queued and is sent when we're back online
             } catch (e: Exception) {
-                post(e.message ?: "Could not send the message.")
+                post(txt.msgSendFailed)
             }
         }
     }
@@ -150,6 +154,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun onLanguageChange(lang: Lang) {
+        store.language = lang.code
+        _state.update { it.copy(lang = lang) }
+    }
+
     fun onAvatarChange(index: Int) {
         store.avatar = index
         _state.update { it.copy(avatarInput = index) }
@@ -166,7 +175,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onInviteLink(code: String) {
         val session = _state.value.session
         if (session != null) {
-            if (session.code != code) post("Leave your current room first to join a new one.")
+            if (session.code != code) post(txt.msgLeaveFirst)
             return
         }
         _state.update { it.copy(codeInput = code, fromInvite = true) }
@@ -179,7 +188,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun createRoom() {
         val s = _state.value
         val name = s.nameInput.trim()
-        if (name.isEmpty()) return post("Please enter your name first.")
+        if (name.isEmpty()) return post(txt.msgEnterName)
         launchBusy {
             val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput)
             store.name = name
@@ -192,8 +201,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun joinRoom() {
         val s = _state.value
         val name = s.nameInput.trim()
-        if (name.isEmpty()) return post("Please enter your name first.")
-        if (s.codeInput.length != RoomCodes.LENGTH) return post("Enter the 6-character room code.")
+        if (name.isEmpty()) return post(txt.msgEnterName)
+        if (s.codeInput.length != RoomCodes.LENGTH) return post(txt.msgEnterCode)
         launchBusy {
             repo.joinRoom(s.codeInput, name, s.avatarInput)
             store.name = name
@@ -297,7 +306,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 repo.observeRoom(session.code).collect { room ->
                     if (room == null) {
-                        closeSession("This room no longer exists.")
+                        closeSession(txt.msgRoomGone)
                     } else {
                         val previous = _state.value.room
                         _state.update { it.copy(room = room) }
@@ -310,7 +319,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                closeSession("Lost access to the room: ${e.message ?: "unknown error"}")
+                closeSession(txt.msgLostAccess(e.message ?: "?"))
             }
         }
     }
@@ -339,8 +348,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (previous.phase != Phase.PLAYING || room.phase != Phase.PLAYING) return
         if (previous.turn == room.turn || previous.guesses.size != room.guesses.size) return
         post(
-            if (room.turn == session.role) "${room.nameOf(session.role.other)} ran out of time. Your turn!"
-            else "Time's up! Your turn was skipped."
+            if (room.turn == session.role) txt.msgPartnerRanOut(room.nameOf(session.role.other))
+            else txt.msgYourSkipped
         )
     }
 
@@ -404,16 +413,26 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 withTimeout(15_000) { block() }
             } catch (e: GameError) {
-                post(e.message ?: "Something went wrong.")
+                post(e.localized(txt))
             } catch (e: TimeoutCancellationException) {
-                post("No response. Check your internet connection and try again.")
+                post(txt.msgNoResponse)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                post(e.message ?: "Something went wrong.")
+                post(e.message ?: txt.msgSomethingWrong)
             } finally {
                 _state.update { it.copy(busy = false) }
             }
         }
     }
+}
+
+/** Turns a game error into text in the player's language. */
+private fun GameError.localized(s: Strings): String = when (kind) {
+    GameError.Kind.CREATE_FAILED -> s.errCreateFailed
+    GameError.Kind.ROOM_NOT_FOUND -> s.errRoomNotFound(detail.orEmpty())
+    GameError.Kind.ROOM_FULL_OR_STARTED -> s.errRoomFullOrStarted
+    GameError.Kind.ROOM_FULL -> s.errRoomFull
+    GameError.Kind.PARTNER_NO_NUMBER -> s.errPartnerNoNumber
+    GameError.Kind.SEND_FAILED -> s.msgSendFailed
 }

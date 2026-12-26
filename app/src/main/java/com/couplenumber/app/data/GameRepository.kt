@@ -24,7 +24,9 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** A problem we want to show to the player in plain words. */
-class GameError(message: String) : Exception(message)
+class GameError(val kind: Kind, val detail: String? = null) : Exception(kind.name) {
+    enum class Kind { CREATE_FAILED, ROOM_NOT_FOUND, ROOM_FULL_OR_STARTED, ROOM_FULL, PARTNER_NO_NUMBER, SEND_FAILED }
+}
 
 /**
  * All online logic. The "room" is one node in Firebase Realtime Database:
@@ -122,19 +124,19 @@ class GameRepository {
                 return code
             }
         }
-        throw GameError("Could not create a room. Please try again.")
+        throw GameError(GameError.Kind.CREATE_FAILED)
     }
 
     /** Joins as the guest. Throws [GameError] if the room doesn't exist or is taken. */
     suspend fun joinRoom(code: String, guestName: String, guestAvatar: Int) {
         val ref = roomRef(code)
         val snapshot = ref.get().await()
-        if (!snapshot.exists()) throw GameError("Room $code was not found. Check the code.")
+        if (!snapshot.exists()) throw GameError(GameError.Kind.ROOM_NOT_FOUND, code)
         if (Phase.fromKey(snapshot.child("status").value as? String) != Phase.WAITING) {
-            throw GameError("That room is already full or has started.")
+            throw GameError(GameError.Kind.ROOM_FULL_OR_STARTED)
         }
         if (!claimGuestSlot(ref, guestName)) {
-            throw GameError("That room is already full.")
+            throw GameError(GameError.Kind.ROOM_FULL)
         }
         ref.updateChildren(
             mapOf(
@@ -205,10 +207,10 @@ class GameRepository {
      */
     suspend fun submitGuess(room: Room, role: Role, guess: String) {
         val secret = room.secretOf(role.other)
-            ?: throw GameError("Your partner hasn't chosen a number yet.")
+            ?: throw GameError(GameError.Kind.PARTNER_NO_NUMBER)
         val correct = GameRules.countCorrect(secret, guess)
         val ref = roomRef(room.code)
-        val key = ref.child("guesses").push().key ?: throw GameError("Could not send the guess.")
+        val key = ref.child("guesses").push().key ?: throw GameError(GameError.Kind.SEND_FAILED)
 
         val updates = hashMapOf<String, Any?>(
             "guesses/$key" to mapOf(
