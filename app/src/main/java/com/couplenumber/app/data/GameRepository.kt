@@ -39,6 +39,7 @@ class GameError(message: String) : Exception(message)
  *   turn: host | guest
  *   turnStartedAt: server-clock ms when the turn began
  *   winner: host | guest
+ *   wins/host, wins/guest: games won in this room (kept across rematches)
  *   left/host, left/guest: true
  *   guesses/{pushId}: { by, guess, correct }
  */
@@ -217,6 +218,7 @@ class GameRepository {
         if (correct == room.digits) {
             updates["status"] = Phase.FINISHED.key
             updates["winner"] = role.key
+            updates["wins/${role.key}"] = room.winsOf(role) + 1
             updates["turn"] = null
         } else {
             updates["turn"] = role.other.key
@@ -319,6 +321,8 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         starter = Role.fromKey(child("starter").value as? String) ?: Role.HOST,
         timeLimitSec = (child("timeLimit").value as? Number)?.toInt() ?: 0,
         turnStartedAt = (child("turnStartedAt").value as? Number)?.toLong() ?: 0L,
+        hostWins = (child("wins").child("host").value as? Number)?.toInt() ?: 0,
+        guestWins = (child("wins").child("guest").value as? Number)?.toInt() ?: 0,
         hostLeft = child("left").child("host").value == true,
         guestLeft = child("left").child("guest").value == true,
         guesses = guesses,

@@ -50,6 +50,9 @@ data class Room(
     val timeLimitSec: Int,
     /** Server-clock time (ms) when the current turn began. */
     val turnStartedAt: Long,
+    /** Games won in this room so far (kept across "Play again"). */
+    val hostWins: Int,
+    val guestWins: Int,
     val hostLeft: Boolean,
     val guestLeft: Boolean,
     val guesses: List<Guess>,
@@ -59,6 +62,9 @@ data class Room(
 
     fun avatarOf(role: Role): Int =
         if (role == Role.HOST) hostAvatar else guestAvatar
+
+    fun winsOf(role: Role): Int =
+        if (role == Role.HOST) hostWins else guestWins
 
     fun secretOf(role: Role): String? =
         if (role == Role.HOST) hostSecret else guestSecret

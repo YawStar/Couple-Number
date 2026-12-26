@@ -583,6 +583,12 @@ fun FinishedScreen(room: Room, role: Role, vm: GameViewModel, busy: Boolean, mod
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Score:  You ${room.winsOf(role)} – ${room.winsOf(role.other)} ${room.nameOf(role.other)}",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
         Spacer(Modifier.height(12.dp))
 
         Card(
@@ -645,6 +651,7 @@ fun PlayersHeader(room: Room, me: Role, modifier: Modifier = Modifier) {
             PlayerChip(
                 name = room.nameOf(r),
                 avatar = room.avatarOf(r),
+                wins = room.winsOf(r),
                 isYou = r == me,
                 active = room.turn == r,
                 modifier = Modifier.weight(1f),
@@ -657,6 +664,7 @@ fun PlayersHeader(room: Room, me: Role, modifier: Modifier = Modifier) {
 private fun PlayerChip(
     name: String,
     avatar: Int,
+    wins: Int,
     isYou: Boolean,
     active: Boolean,
     modifier: Modifier = Modifier,
@@ -682,7 +690,7 @@ private fun PlayerChip(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (isYou) "You" else "Partner",
+                    (if (isYou) "You" else "Partner") + "  🏆 $wins",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
