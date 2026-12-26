@@ -271,7 +271,7 @@ object EnglishStrings : Strings {
     override val messageHint = "Message"
     override val holdToTalk = "🎤 Hold to talk"
     override val modeTens = "Tens"
-    override val tensRule = "Take turns dragging a box over the board. If the numbers inside add up to exactly 10, they are cleared. You score the seconds left on your timer (clear it with 25 s left = 25 points), so be quick! Each player has 2 hints. The game ends when no box adds up to 10 any more. Tens always uses a turn timer (at least 30 s)."
+    override val tensRule = "Take turns dragging a box over the board. If the numbers inside add up to exactly 10, they are cleared. You score the seconds left on your timer (clear it with 25 s left = 25 points), so be quick! Each player has 10 hints. The game ends when no box adds up to 10 any more. Tens always uses a turn timer (at least 30 s)."
     override fun roomTitleTens(code: String, timeSec: Int) =
         "Room $code · Tens" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
     override val tensHint = "Drag over numbers that add up to 10"
@@ -439,7 +439,7 @@ object BurmeseStrings : Strings {
     override val messageHint = "စာရိုက်ပါ"
     override val holdToTalk = "🎤 ဖိပြီး ပြောပါ"
     override val modeTens = "Tens"
-    override val tensRule = "ဘုတ်ပေါ်မှာ ကွက်ထောင့်မှန်ကို ဆွဲပါ။ အထဲက ဂဏန်းတွေ ပေါင်းရင် ၁၀ ဖြစ်ရင် ဖယ်ပေးပါတယ်။ အချိန်ကျန်တဲ့ စက္ကန့်ရေအတိုင်း မှတ်ရပါတယ် (၂၅ စက္ကန့်ကျန်တုန်း ဖယ်ရင် ၂၅ မှတ်)၊ ဒါကြောင့် မြန်မြန်လုပ်ပါ။ တစ်ယောက်ကို Hint ၂ ခါ ရပါတယ်။ ၁၀ ဖြစ်တဲ့ ကွက်မကျန်တော့ရင် ဂိမ်းပြီးပါတယ်။ Tens မှာ အချိန်ကန့်သတ်ချက် အမြဲရှိပါတယ် (အနည်းဆုံး ၃၀ စက္ကန့်)။"
+    override val tensRule = "ဘုတ်ပေါ်မှာ ကွက်ထောင့်မှန်ကို ဆွဲပါ။ အထဲက ဂဏန်းတွေ ပေါင်းရင် ၁၀ ဖြစ်ရင် ဖယ်ပေးပါတယ်။ အချိန်ကျန်တဲ့ စက္ကန့်ရေအတိုင်း မှတ်ရပါတယ် (၂၅ စက္ကန့်ကျန်တုန်း ဖယ်ရင် ၂၅ မှတ်)၊ ဒါကြောင့် မြန်မြန်လုပ်ပါ။ တစ်ယောက်ကို Hint ၁၀ ခါ ရပါတယ်။ ၁၀ ဖြစ်တဲ့ ကွက်မကျန်တော့ရင် ဂိမ်းပြီးပါတယ်။ Tens မှာ အချိန်ကန့်သတ်ချက် အမြဲရှိပါတယ် (အနည်းဆုံး ၃၀ စက္ကန့်)။"
     override fun roomTitleTens(code: String, timeSec: Int) =
         "အခန်း $code · Tens" + if (timeSec > 0) " · ${secondsShort(timeSec)}" else ""
     override val tensHint = "ပေါင်းရင် ၁၀ ဖြစ်တဲ့ ဂဏန်းတွေပေါ် ဆွဲပါ"
