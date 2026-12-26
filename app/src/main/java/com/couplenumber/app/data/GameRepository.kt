@@ -244,6 +244,45 @@ class GameRepository {
     }
 
     /**
+     * Applies a move's [updates] ONLY if the room is still exactly as this phone saw it: playing,
+     * still [role]'s turn, and the turn timer hasn't restarted since (every move restarts it).
+     * It is a transaction, so when the phone was offline and the move reaches the server late,
+     * it is re-checked against the server's current data and dropped if the partner (or the
+     * timer) already moved on. This stops an old queued move from overwriting a newer game state.
+     * Returns false when the move was dropped.
+     */
+    private suspend fun guardedMove(room: Room, role: Role, updates: Map<String, Any?>): Boolean =
+        suspendCancellableCoroutine { cont ->
+            roomRef(room.code).runTransaction(object : Transaction.Handler {
+                override fun doTransaction(currentData: MutableData): Transaction.Result {
+                    // No cached copy yet: commit nothing, Firebase then retries with the server's data.
+                    if (currentData.value == null) return Transaction.success(currentData)
+                    val status = currentData.child("status").value as? String
+                    val turn = currentData.child("turn").value as? String
+                    val started = (currentData.child("turnStartedAt").value as? Number)?.toLong()
+                    if (status != Phase.PLAYING.key ||
+                        turn != role.key ||
+                        started != room.turnStartedAt
+                    ) {
+                        return Transaction.abort()
+                    }
+                    for ((path, value) in updates) currentData.child(path).value = value
+                    return Transaction.success(currentData)
+                }
+
+                override fun onComplete(
+                    error: DatabaseError?,
+                    committed: Boolean,
+                    currentData: DataSnapshot?,
+                ) {
+                    if (!cont.isActive) return
+                    if (error != null) cont.resumeWithException(error.toException())
+                    else cont.resume(committed)
+                }
+            })
+        }
+
+    /**
      * Checks [guess] against the partner's secret, stores the result, and passes the turn.
      * If every digit is right, the guesser wins.
      */
@@ -270,7 +309,7 @@ class GameRepository {
             updates["turn"] = role.other.key
             updates["turnStartedAt"] = serverNow()
         }
-        ref.updateChildren(updates).await()
+        guardedMove(room, role, updates)
     }
 
     /**
@@ -318,7 +357,7 @@ class GameRepository {
             updates["turn"] = role.other.key
             updates["turnStartedAt"] = serverNow()
         }
-        roomRef(room.code).updateChildren(updates).await()
+        guardedMove(room, role, updates)
     }
 
     /** Number Match: removes the pair [i] and [j]; the turn passes (or the game ends). */
@@ -339,7 +378,7 @@ class GameRepository {
             updates["turn"] = role.other.key
             updates["turnStartedAt"] = serverNow()
         }
-        roomRef(room.code).updateChildren(updates).await()
+        guardedMove(room, role, updates)
     }
 
     /** Number Match "+": only when no pair is left. Same player keeps the turn. */
@@ -358,7 +397,7 @@ class GameRepository {
         if (!MatchRules.hasMove(board) && left == 0) {
             finishByScore(updates, room, room.scoreOf(role), room.scoreOf(role.other), role)
         }
-        roomRef(room.code).updateChildren(updates).await()
+        guardedMove(room, role, updates)
     }
 
     private fun finishByScore(
@@ -400,7 +439,7 @@ class GameRepository {
             updates["turn"] = role.other.key
             updates["turnStartedAt"] = serverNow()
         }
-        roomRef(room.code).updateChildren(updates).await()
+        guardedMove(room, role, updates)
     }
 
     /** Tens: uses one of the player's hints. */
