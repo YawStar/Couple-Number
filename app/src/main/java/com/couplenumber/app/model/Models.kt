@@ -1,0 +1,102 @@
+package com.couplenumber.app.model
+
+import java.security.SecureRandom
+
+/** Which side of the room a player is on. The room creator is always HOST. */
+enum class Role(val key: String) {
+    HOST("host"),
+    GUEST("guest");
+
+    val other: Role get() = if (this == HOST) GUEST else HOST
+
+    companion object {
+        fun fromKey(key: String?): Role? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class Phase(val key: String) {
+    WAITING("waiting"),   // host created the room, waiting for partner
+    SETUP("setup"),       // both joined, each chooses a secret number
+    PLAYING("playing"),   // taking turns guessing
+    FINISHED("finished"); // someone guessed all digits
+
+    companion object {
+        fun fromKey(key: String?): Phase = entries.firstOrNull { it.key == key } ?: WAITING
+    }
+}
+
+/** One guess. [correct] = number of digits that are right AND in the right position. */
+data class Guess(
+    val id: String,
+    val by: Role,
+    val guess: String,
+    val correct: Int,
+)
+
+data class Room(
+    val code: String,
+    val digits: Int,
+    val phase: Phase,
+    val hostName: String,
+    val guestName: String?,
+    val hostAvatar: Int,
+    val guestAvatar: Int,
+    val hostSecret: String?,
+    val guestSecret: String?,
+    val turn: Role?,
+    val winner: Role?,
+    val starter: Role,
+    val hostLeft: Boolean,
+    val guestLeft: Boolean,
+    val guesses: List<Guess>,
+) {
+    fun nameOf(role: Role): String =
+        if (role == Role.HOST) hostName else (guestName ?: "Partner")
+
+    fun avatarOf(role: Role): Int =
+        if (role == Role.HOST) hostAvatar else guestAvatar
+
+    fun secretOf(role: Role): String? =
+        if (role == Role.HOST) hostSecret else guestSecret
+
+    /** True if the *other* player has left the room. */
+    fun partnerLeft(me: Role): Boolean =
+        if (me == Role.HOST) guestLeft else hostLeft
+}
+
+/** What the phone remembers so the game can be resumed after the app is closed. */
+data class Session(val code: String, val role: Role)
+
+object GameRules {
+    const val MIN_DIGITS = 3
+    const val MAX_DIGITS = 10
+
+    fun isValidNumber(value: String, digits: Int): Boolean =
+        value.length == digits && value.all { it in '0'..'9' }
+
+    /**
+     * Counts digits that match in BOTH value and position.
+     * Example: secret 123, guess 133 -> 2 correct (positions 1 and 3).
+     */
+    fun countCorrect(secret: String, guess: String): Int =
+        secret.indices.count { i -> i < guess.length && secret[i] == guess[i] }
+}
+
+object RoomCodes {
+    const val LENGTH = 6
+
+    // No I, O, 0, 1 so codes are easy to read out loud / type.
+    const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+    private val random = SecureRandom()
+
+    fun generate(): String =
+        buildString { repeat(LENGTH) { append(ALPHABET[random.nextInt(ALPHABET.length)]) } }
+
+    /** Cleans typed/pasted text. A whole invite link can be pasted too. */
+    fun normalize(raw: String): String =
+        raw.substringAfterLast('/')
+            .uppercase()
+            .filter { it in ALPHABET }
+            .take(LENGTH)
+}

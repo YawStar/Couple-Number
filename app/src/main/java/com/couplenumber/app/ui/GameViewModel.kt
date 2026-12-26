@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -29,14 +28,6 @@ data class UiState(
     // Home screen inputs
     val nameInput: String = "",
     val avatarInput: Int = 0,
-    val lang: Lang = Lang.EN,
-    val timeLimitInput: Int = 30,
-
-    // Chat / reactions
-    val chatOpen: Boolean = false,
-    val emojiBarOpen: Boolean = false,
-    val unread: Int = 0,
-    val reaction: Reaction? = null,
     val codeInput: String = "",
     val digitCount: Int = 4,
     val fromInvite: Boolean = false,
@@ -60,18 +51,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = GameRepository()
     private val store = SessionStore(app)
 
-    /** Text in the language currently chosen. */
-    private val txt: Strings get() = Strings.of(_state.value.lang)
-
-    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar, timeLimitInput = store.timeLimit, lang = Lang.fromCode(store.language)))
+    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var observeJob: Job? = null
     private var startingGame = false
-    private var timerJob: Job? = null
-    private var chatInitialized = false
-    private var seenChatId: String? = null
-    private var timerKey: Triple<String, Role?, Long>? = null
 
     init {
         // Resume the last room if the app was closed in the middle of a game.
@@ -93,72 +77,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(nameInput = name) }
     }
 
-    fun onTimeLimitChange(seconds: Int) {
-        store.timeLimit = seconds
-        _state.update { it.copy(timeLimitInput = seconds) }
-    }
-
-    /** Server-clock estimate (ms), used by the on-screen countdown. */
-    fun serverNow(): Long = repo.serverNow()
-
-    // ------------------------------------------------------------ chat
-
-    fun openChat() = _state.update { it.copy(chatOpen = true, emojiBarOpen = false, unread = 0) }
-
-    fun closeChat() = _state.update { it.copy(chatOpen = false) }
-
-    fun toggleEmojiBar() = _state.update { it.copy(emojiBarOpen = !it.emojiBarOpen, chatOpen = false) }
-
-    fun sendText(text: String) = sendChat(text.trim().take(200), isEmoji = false)
-
-    fun sendEmoji(emoji: String) {
-        _state.update { it.copy(emojiBarOpen = false) }
-        sendChat(emoji, isEmoji = true)
-    }
-
-    private fun sendChat(text: String, isEmoji: Boolean) {
-        if (text.isEmpty()) return
-        val role = _state.value.session?.role ?: return
-        val code = _state.value.session?.code ?: return
-        viewModelScope.launch {
-            try {
-                withTimeout(10_000) { repo.sendChat(code, role, text, isEmoji) }
-            } catch (e: CancellationException) {
-                // timed out: the message stays queued and is sent when we're back online
-            } catch (e: Exception) {
-                post(txt.msgSendFailed)
-            }
-        }
-    }
-
-    /** Looks for chat lines we haven't seen yet: counts unread text and triggers emoji animations. */
-    private fun handleChat(room: Room, session: Session) {
-        val msgs = room.chat
-        if (!chatInitialized) {
-            chatInitialized = true
-            seenChatId = msgs.lastOrNull()?.id
-            return
-        }
-        val lastSeen = seenChatId?.let { id -> msgs.indexOfLast { it.id == id } } ?: -1
-        val fresh = msgs.drop(lastSeen + 1)
-        if (fresh.isEmpty()) return
-        seenChatId = msgs.last().id
-
-        val newText = fresh.count { it.by != session.role && !it.isEmoji }
-        val emoji = fresh.lastOrNull { it.isEmoji }
-        _state.update {
-            it.copy(
-                unread = if (it.chatOpen) 0 else it.unread + newText,
-                reaction = emoji?.let { e -> Reaction(e.text, (it.reaction?.tick ?: 0) + 1) } ?: it.reaction,
-            )
-        }
-    }
-
-    fun onLanguageChange(lang: Lang) {
-        store.language = lang.code
-        _state.update { it.copy(lang = lang) }
-    }
-
     fun onAvatarChange(index: Int) {
         store.avatar = index
         _state.update { it.copy(avatarInput = index) }
@@ -175,7 +93,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onInviteLink(code: String) {
         val session = _state.value.session
         if (session != null) {
-            if (session.code != code) post(txt.msgLeaveFirst)
+            if (session.code != code) post("Leave your current room first to join a new one.")
             return
         }
         _state.update { it.copy(codeInput = code, fromInvite = true) }
@@ -188,9 +106,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun createRoom() {
         val s = _state.value
         val name = s.nameInput.trim()
-        if (name.isEmpty()) return post(txt.msgEnterName)
+        if (name.isEmpty()) return post("Please enter your name first.")
         launchBusy {
-            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput)
+            val code = repo.createRoom(name, s.avatarInput, s.digitCount)
             store.name = name
             val session = Session(code, Role.HOST)
             store.saveSession(session)
@@ -201,8 +119,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun joinRoom() {
         val s = _state.value
         val name = s.nameInput.trim()
-        if (name.isEmpty()) return post(txt.msgEnterName)
-        if (s.codeInput.length != RoomCodes.LENGTH) return post(txt.msgEnterCode)
+        if (name.isEmpty()) return post("Please enter your name first.")
+        if (s.codeInput.length != RoomCodes.LENGTH) return post("Enter the 6-character room code.")
         launchBusy {
             repo.joinRoom(s.codeInput, name, s.avatarInput)
             store.name = name
@@ -293,33 +211,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun startObserving(session: Session) {
         observeJob?.cancel()
-        chatInitialized = false
-        seenChatId = null
-        _state.update {
-            it.copy(
-                session = session, room = null, input = "",
-                chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
-            )
-        }
+        _state.update { it.copy(session = session, room = null, input = "") }
 
         observeJob = viewModelScope.launch {
             try {
                 repo.observeRoom(session.code).collect { room ->
                     if (room == null) {
-                        closeSession(txt.msgRoomGone)
+                        closeSession("This room no longer exists.")
                     } else {
-                        val previous = _state.value.room
                         _state.update { it.copy(room = room) }
-                        announceSkippedTurn(previous, room, session)
-                        handleChat(room, session)
                         maybeStartGame(room, session)
-                        scheduleTurnTimeout(room, session)
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                closeSession(txt.msgLostAccess(e.message ?: "?"))
+                closeSession("Lost access to the room: ${e.message ?: "unknown error"}")
             }
         }
     }
@@ -342,65 +249,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The turn changed without a new guess = somebody ran out of time. Tell both players. */
-    private fun announceSkippedTurn(previous: Room?, room: Room, session: Session) {
-        if (previous == null) return
-        if (previous.phase != Phase.PLAYING || room.phase != Phase.PLAYING) return
-        if (previous.turn == room.turn || previous.guesses.size != room.guesses.size) return
-        post(
-            if (room.turn == session.role) txt.msgPartnerRanOut(room.nameOf(session.role.other))
-            else txt.msgYourSkipped
-        )
-    }
-
-    /**
-     * Sets up one timer per turn. The player whose turn it is skips it at the deadline;
-     * the other phone waits 3 more seconds as a backup in case that phone is offline.
-     */
-    private fun scheduleTurnTimeout(room: Room, session: Session) {
-        val turn = room.turn
-        val active = room.phase == Phase.PLAYING &&
-            room.timeLimitSec > 0 && turn != null && room.turnStartedAt > 0
-        val key = if (active) Triple(room.code, turn, room.turnStartedAt) else null
-        if (key == timerKey) return
-        timerKey = key
-        timerJob?.cancel()
-        if (key == null || turn == null) return
-
-        timerJob = viewModelScope.launch {
-            val grace = if (turn == session.role) 0L else 3_000L
-            val wait = room.turnStartedAt + room.timeLimitSec * 1000L + grace - repo.serverNow()
-            if (wait > 0) delay(wait)
-
-            val current = _state.value.room ?: return@launch
-            if (current.phase != Phase.PLAYING ||
-                current.turn != turn ||
-                current.turnStartedAt != room.turnStartedAt
-            ) return@launch
-
-            try {
-                repo.skipTurn(room.code, turn, room.turnStartedAt)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // best effort; the other phone will try as well
-            }
-        }
-    }
-
     private fun closeSession(message: String?) {
         observeJob?.cancel()
         observeJob = null
-        timerJob?.cancel()
-        timerJob = null
-        timerKey = null
         store.clearSession()
         _state.update {
-            it.copy(
-                session = null, room = null, input = "", codeInput = "", fromInvite = false,
-                chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
-                message = message ?: it.message,
-            )
+            it.copy(session = null, room = null, input = "", codeInput = "", fromInvite = false, message = message ?: it.message)
         }
     }
 
@@ -413,26 +267,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 withTimeout(15_000) { block() }
             } catch (e: GameError) {
-                post(e.localized(txt))
+                post(e.message ?: "Something went wrong.")
             } catch (e: TimeoutCancellationException) {
-                post(txt.msgNoResponse)
+                post("No response. Check your internet connection and try again.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                post(e.message ?: txt.msgSomethingWrong)
+                post(e.message ?: "Something went wrong.")
             } finally {
                 _state.update { it.copy(busy = false) }
             }
         }
     }
-}
-
-/** Turns a game error into text in the player's language. */
-private fun GameError.localized(s: Strings): String = when (kind) {
-    GameError.Kind.CREATE_FAILED -> s.errCreateFailed
-    GameError.Kind.ROOM_NOT_FOUND -> s.errRoomNotFound(detail.orEmpty())
-    GameError.Kind.ROOM_FULL_OR_STARTED -> s.errRoomFullOrStarted
-    GameError.Kind.ROOM_FULL -> s.errRoomFull
-    GameError.Kind.PARTNER_NO_NUMBER -> s.errPartnerNoNumber
-    GameError.Kind.SEND_FAILED -> s.msgSendFailed
 }
