@@ -5,6 +5,14 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
@@ -60,6 +68,7 @@ import kotlin.math.roundToInt
 
 // =============================================================== HOME
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier) {
     Column(
@@ -164,6 +173,21 @@ fun HomeScreen(state: UiState, vm: GameViewModel, modifier: Modifier = Modifier)
                     modifier = Modifier.padding(start = 12.dp),
                 )
             }
+            Text("Time per turn", style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GameRules.TIME_LIMIT_OPTIONS.forEach { sec ->
+                    FilterChip(
+                        selected = state.timeLimitInput == sec,
+                        onClick = { vm.onTimeLimitChange(sec) },
+                        label = { Text(if (sec == 0) "No limit" else "${sec}s") },
+                    )
+                }
+            }
+            Text(
+                "If time runs out, the turn is skipped.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Button(
                 colors = brandButtonColors(),
                 onClick = vm::createRoom,
@@ -424,20 +448,7 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
         PlayersHeader(room, role)
         Spacer(Modifier.height(8.dp))
 
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (myTurn) Color(0xFFD6336C) else MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = if (myTurn) "Your turn! Guess $partner's ${room.digits}-digit number"
-                else "Waiting for $partner to guess your number…",
-                modifier = Modifier.padding(12.dp),
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.SemiBold,
-                color = if (myTurn) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        TurnBanner(room = room, myTurn = myTurn, partner = partner, vm = vm)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -450,7 +461,11 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace,
             )
-            TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide" else "Show") }
+            TextButton(
+                onClick = { reveal = !reveal },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp),
+            ) { Text(if (reveal) "Hide" else "Show") }
         }
 
         GuessList(room, role, Modifier.weight(1f))
@@ -467,6 +482,74 @@ fun GameScreen(state: UiState, room: Room, role: Role, vm: GameViewModel, modifi
             onSubmit = vm::submitGuess,
             modifier = Modifier.padding(bottom = 12.dp),
         )
+    }
+}
+
+/**
+ * Small "Your turn!" card. When the room has a time limit, a bar under the text drains
+ * as the turn's time runs out (the bar and seconds turn yellow in the last 5 seconds).
+ */
+@Composable
+private fun TurnBanner(room: Room, myTurn: Boolean, partner: String, vm: GameViewModel) {
+    val limitMs = room.timeLimitSec * 1000L
+    var remainingMs by remember { mutableLongStateOf(limitMs) }
+
+    LaunchedEffect(room.turn, room.turnStartedAt, room.timeLimitSec) {
+        if (limitMs <= 0L || room.turnStartedAt <= 0L) {
+            remainingMs = limitMs
+            return@LaunchedEffect
+        }
+        while (true) {
+            remainingMs = (limitMs - (vm.serverNow() - room.turnStartedAt)).coerceIn(0L, limitMs)
+            if (remainingMs <= 0L) break
+            delay(100)
+        }
+    }
+
+    val fraction = if (limitMs > 0L) remainingMs.toFloat() / limitMs else 1f
+    val low = limitMs > 0L && remainingMs <= 5_000L
+    val background = if (myTurn) Color(0xFFD6336C) else MaterialTheme.colorScheme.surfaceVariant
+    val foreground = if (myTurn) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    val warning = Color(0xFFFFD43B)
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = background,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = if (myTurn) "Your turn!" else "$partner's turn",
+                    modifier = Modifier.align(Alignment.Center),
+                    fontWeight = FontWeight.SemiBold,
+                    color = foreground,
+                )
+                if (limitMs > 0L) {
+                    Text(
+                        text = "${(remainingMs + 999) / 1000}s",
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (low) warning else foreground,
+                    )
+                }
+            }
+            if (limitMs > 0L) {
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                    color = if (low) warning else if (myTurn) Color.White else Color(0xFFD6336C),
+                    trackColor = foreground.copy(alpha = 0.25f),
+                )
+            }
+        }
     }
 }
 

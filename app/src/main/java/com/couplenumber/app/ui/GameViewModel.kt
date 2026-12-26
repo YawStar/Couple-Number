@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -28,6 +29,7 @@ data class UiState(
     // Home screen inputs
     val nameInput: String = "",
     val avatarInput: Int = 0,
+    val timeLimitInput: Int = 30,
     val codeInput: String = "",
     val digitCount: Int = 4,
     val fromInvite: Boolean = false,
@@ -51,11 +53,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = GameRepository()
     private val store = SessionStore(app)
 
-    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar))
+    private val _state = MutableStateFlow(UiState(nameInput = store.name, avatarInput = store.avatar, timeLimitInput = store.timeLimit))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var observeJob: Job? = null
     private var startingGame = false
+    private var timerJob: Job? = null
+    private var timerKey: Triple<String, Role?, Long>? = null
 
     init {
         // Resume the last room if the app was closed in the middle of a game.
@@ -76,6 +80,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         store.name = name
         _state.update { it.copy(nameInput = name) }
     }
+
+    fun onTimeLimitChange(seconds: Int) {
+        store.timeLimit = seconds
+        _state.update { it.copy(timeLimitInput = seconds) }
+    }
+
+    /** Server-clock estimate (ms), used by the on-screen countdown. */
+    fun serverNow(): Long = repo.serverNow()
 
     fun onAvatarChange(index: Int) {
         store.avatar = index
@@ -108,7 +120,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val name = s.nameInput.trim()
         if (name.isEmpty()) return post("Please enter your name first.")
         launchBusy {
-            val code = repo.createRoom(name, s.avatarInput, s.digitCount)
+            val code = repo.createRoom(name, s.avatarInput, s.digitCount, s.timeLimitInput)
             store.name = name
             val session = Session(code, Role.HOST)
             store.saveSession(session)
@@ -219,8 +231,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                     if (room == null) {
                         closeSession("This room no longer exists.")
                     } else {
+                        val previous = _state.value.room
                         _state.update { it.copy(room = room) }
+                        announceSkippedTurn(previous, room, session)
                         maybeStartGame(room, session)
+                        scheduleTurnTimeout(room, session)
                     }
                 }
             } catch (e: CancellationException) {
@@ -249,9 +264,58 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The turn changed without a new guess = somebody ran out of time. Tell both players. */
+    private fun announceSkippedTurn(previous: Room?, room: Room, session: Session) {
+        if (previous == null) return
+        if (previous.phase != Phase.PLAYING || room.phase != Phase.PLAYING) return
+        if (previous.turn == room.turn || previous.guesses.size != room.guesses.size) return
+        post(
+            if (room.turn == session.role) "${room.nameOf(session.role.other)} ran out of time. Your turn!"
+            else "Time's up! Your turn was skipped."
+        )
+    }
+
+    /**
+     * Sets up one timer per turn. The player whose turn it is skips it at the deadline;
+     * the other phone waits 3 more seconds as a backup in case that phone is offline.
+     */
+    private fun scheduleTurnTimeout(room: Room, session: Session) {
+        val turn = room.turn
+        val active = room.phase == Phase.PLAYING &&
+            room.timeLimitSec > 0 && turn != null && room.turnStartedAt > 0
+        val key = if (active) Triple(room.code, turn, room.turnStartedAt) else null
+        if (key == timerKey) return
+        timerKey = key
+        timerJob?.cancel()
+        if (key == null || turn == null) return
+
+        timerJob = viewModelScope.launch {
+            val grace = if (turn == session.role) 0L else 3_000L
+            val wait = room.turnStartedAt + room.timeLimitSec * 1000L + grace - repo.serverNow()
+            if (wait > 0) delay(wait)
+
+            val current = _state.value.room ?: return@launch
+            if (current.phase != Phase.PLAYING ||
+                current.turn != turn ||
+                current.turnStartedAt != room.turnStartedAt
+            ) return@launch
+
+            try {
+                repo.skipTurn(room.code, turn, room.turnStartedAt)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // best effort; the other phone will try as well
+            }
+        }
+    }
+
     private fun closeSession(message: String?) {
         observeJob?.cancel()
         observeJob = null
+        timerJob?.cancel()
+        timerJob = null
+        timerKey = null
         store.clearSession()
         _state.update {
             it.copy(session = null, room = null, input = "", codeInput = "", fromInvite = false, message = message ?: it.message)

@@ -46,6 +46,10 @@ data class Room(
     val turn: Role?,
     val winner: Role?,
     val starter: Role,
+    /** Seconds allowed per turn; 0 = no limit. */
+    val timeLimitSec: Int,
+    /** Server-clock time (ms) when the current turn began. */
+    val turnStartedAt: Long,
     val hostLeft: Boolean,
     val guestLeft: Boolean,
     val guesses: List<Guess>,
@@ -70,6 +74,10 @@ data class Session(val code: String, val role: Role)
 object GameRules {
     const val MIN_DIGITS = 3
     const val MAX_DIGITS = 10
+
+    /** Turn time limits the room creator can pick (0 = no limit). */
+    val TIME_LIMIT_OPTIONS = listOf(15, 30, 45, 60, 0)
+    const val DEFAULT_TIME_LIMIT = 30
 
     fun isValidNumber(value: String, digits: Int): Boolean =
         value.length == digits && value.all { it in '0'..'9' }

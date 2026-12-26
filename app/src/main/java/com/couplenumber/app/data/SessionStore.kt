@@ -21,6 +21,13 @@ class SessionStore(context: Context) {
             prefs.edit().putInt(KEY_AVATAR, value).apply()
         }
 
+    /** Last chosen seconds-per-turn for new rooms (0 = no limit). */
+    var timeLimit: Int
+        get() = prefs.getInt(KEY_TIME_LIMIT, 30)
+        set(value) {
+            prefs.edit().putInt(KEY_TIME_LIMIT, value).apply()
+        }
+
     fun loadSession(): Session? {
         val code = prefs.getString(KEY_CODE, null) ?: return null
         val role = Role.fromKey(prefs.getString(KEY_ROLE, null)) ?: return null
@@ -41,6 +48,7 @@ class SessionStore(context: Context) {
     private companion object {
         const val KEY_NAME = "name"
         const val KEY_AVATAR = "avatar"
+        const val KEY_TIME_LIMIT = "time_limit"
         const val KEY_CODE = "room_code"
         const val KEY_ROLE = "room_role"
     }

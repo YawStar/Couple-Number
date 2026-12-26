@@ -1,10 +1,6 @@
 package com.couplenumber.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +20,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,16 +39,6 @@ import com.couplenumber.app.model.Room
 @Composable
 fun AppRoot(vm: GameViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
-    CoupleNumberTheme(lang = state.lang) {
-        CompositionLocalProvider(LocalStrings provides Strings.of(state.lang)) {
-            AppContent(state, vm)
-        }
-    }
-}
-
-@Composable
-private fun AppContent(state: UiState, vm: GameViewModel) {
-    val s = LocalStrings.current
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(state.message) {
@@ -86,7 +71,7 @@ private fun AppContent(state: UiState, vm: GameViewModel) {
                 if (session != null && !state.connected) {
                     Surface(color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            s.offlineBanner,
+                            "You're offline – reconnecting…",
                             color = MaterialTheme.colorScheme.onError,
                             modifier = Modifier.padding(6.dp),
                             style = MaterialTheme.typography.labelMedium,
@@ -100,7 +85,6 @@ private fun AppContent(state: UiState, vm: GameViewModel) {
 
 @Composable
 private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewModel) {
-    val s = LocalStrings.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -113,39 +97,13 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                s.roomTitle(room.code, room.digits, room.timeLimitSec),
+                "Room ${room.code} · ${room.digits} digits" +
+                    if (room.timeLimitSec > 0) " · ${room.timeLimitSec}s" else "",
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            if (room.phase != Phase.WAITING) {
-                val compact = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                TextButton(onClick = vm::toggleEmojiBar, contentPadding = compact) { Text("😊", fontSize = 20.sp) }
-                TextButton(
-                    onClick = { if (state.chatOpen) vm.closeChat() else vm.openChat() },
-                    contentPadding = compact,
-                ) {
-                    Text(
-                        "💬" + if (state.unread > 0) " ${state.unread}" else "",
-                        fontSize = 20.sp,
-                        fontWeight = if (state.unread > 0) FontWeight.Bold else FontWeight.Normal,
-                        color = if (state.unread > 0) Color(0xFFD6336C) else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-            TextButton(onClick = { confirmLeave = true }) { Text(s.leave) }
-        }
-
-        if (state.emojiBarOpen && !state.chatOpen) {
-            EmojiRow(
-                onPick = vm::sendEmoji,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-            )
+            TextButton(onClick = { confirmLeave = true }) { Text("Leave") }
         }
 
         Box(Modifier.weight(1f)) {
@@ -155,39 +113,22 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
                 Phase.PLAYING -> GameScreen(state, room, role, vm)
                 Phase.FINISHED -> FinishedScreen(room, role, vm, state.busy)
             }
-
-            FloatingReaction(
-                reaction = state.reaction,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 180.dp),
-            )
-
-            if (state.chatOpen && room.phase != Phase.WAITING) {
-                ChatPanel(
-                    room = room,
-                    me = role,
-                    onSendText = vm::sendText,
-                    onSendEmoji = vm::sendEmoji,
-                    onClose = vm::closeChat,
-                )
-            }
         }
     }
 
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
-            title = { Text(s.leaveDialogTitle) },
-            text = { Text(s.leaveDialogText) },
+            title = { Text("Leave this room?") },
+            text = { Text("The current game will end for you.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmLeave = false
                     vm.leaveRoom()
-                }) { Text(s.leave, fontWeight = FontWeight.Bold) }
+                }) { Text("Leave", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text(s.stay) }
+                TextButton(onClick = { confirmLeave = false }) { Text("Stay") }
             },
         )
     }
@@ -195,10 +136,10 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
     if (room.partnerLeft(role) && room.phase != Phase.FINISHED) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(s.partnerLeftTitle(room.nameOf(role.other))) },
-            text = { Text(s.partnerLeftText) },
+            title = { Text("${room.nameOf(role.other)} left the room") },
+            text = { Text("The game can't continue. Go back to the start screen to create or join a new room.") },
             confirmButton = {
-                TextButton(onClick = vm::leaveRoom) { Text(s.backToStart, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = vm::leaveRoom) { Text("Back to start", fontWeight = FontWeight.Bold) }
             },
         )
     }
@@ -207,7 +148,6 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
 /** Shown instead of the game when app/google-services.json is missing. */
 @Composable
 fun FirebaseSetupScreen() {
-    val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -215,9 +155,14 @@ fun FirebaseSetupScreen() {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
-        Text(s.firebaseTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Firebase is not set up yet", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            s.firebaseBody,
+            "Online play needs your own free Firebase project.\n\n" +
+                "1. Create a Firebase project and add an Android app with the package name com.couplenumber.app.\n" +
+                "2. Download google-services.json and put it in the project's app/ folder.\n" +
+                "3. Create a Realtime Database and paste the rules from database.rules.json.\n" +
+                "4. Rebuild and run the app again.\n\n" +
+                "See README.md for the full steps.",
             style = MaterialTheme.typography.bodyLarge,
         )
     }

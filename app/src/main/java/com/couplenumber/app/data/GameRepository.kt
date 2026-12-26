@@ -35,13 +35,32 @@ class GameError(message: String) : Exception(message)
  *   players/host, players/guest   (names)
  *   avatars/host, avatars/guest   (profile picture index 0..19)
  *   secrets/host, secrets/guest   (each player's secret number)
+ *   timeLimit: seconds per turn (0 = none)
  *   turn: host | guest
+ *   turnStartedAt: server-clock ms when the turn began
  *   winner: host | guest
  *   left/host, left/guest: true
  *   guesses/{pushId}: { by, guess, correct }
  */
 class GameRepository {
     private val db = FirebaseDatabase.getInstance()
+
+    @Volatile
+    private var serverOffsetMs: Long = 0L
+
+    init {
+        // Difference between this phone's clock and the Firebase server clock.
+        db.getReference(".info/serverTimeOffset").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                serverOffsetMs = (snapshot.value as? Number)?.toLong() ?: 0L
+            }
+
+            override fun onCancelled(error: DatabaseError) = Unit
+        })
+    }
+
+    /** Best estimate of the server clock in ms. Both phones use it, so timers agree. */
+    fun serverNow(): Long = System.currentTimeMillis() + serverOffsetMs
 
     private fun roomRef(code: String): DatabaseReference = db.reference.child("rooms").child(code)
 
@@ -80,7 +99,7 @@ class GameRepository {
     // ------------------------------------------------------------ room set-up
 
     /** Creates a room and returns its 6-character code. */
-    suspend fun createRoom(hostName: String, hostAvatar: Int, digits: Int): String {
+    suspend fun createRoom(hostName: String, hostAvatar: Int, digits: Int, timeLimitSec: Int): String {
         require(digits in GameRules.MIN_DIGITS..GameRules.MAX_DIGITS)
         repeat(5) {
             val code = RoomCodes.generate()
@@ -89,6 +108,7 @@ class GameRepository {
                 ref.setValue(
                     mapOf(
                         "digits" to digits,
+                        "timeLimit" to timeLimitSec,
                         "status" to Phase.WAITING.key,
                         "starter" to Role.HOST.key,
                         "players" to mapOf(Role.HOST.key to hostName),
@@ -160,6 +180,7 @@ class GameRepository {
         if (partnerHasSecret) {
             updates["status"] = Phase.PLAYING.key
             updates["turn"] = starter.key
+            updates["turnStartedAt"] = serverNow()
         }
         roomRef(code).updateChildren(updates).await()
     }
@@ -170,6 +191,7 @@ class GameRepository {
             mapOf(
                 "status" to Phase.PLAYING.key,
                 "turn" to starter.key,
+                "turnStartedAt" to serverNow(),
             )
         ).await()
     }
@@ -198,6 +220,7 @@ class GameRepository {
             updates["turn"] = null
         } else {
             updates["turn"] = role.other.key
+            updates["turnStartedAt"] = serverNow()
         }
         ref.updateChildren(updates).await()
     }
@@ -212,8 +235,45 @@ class GameRepository {
                 "guesses" to null,
                 "winner" to null,
                 "turn" to null,
+                "turnStartedAt" to null,
             )
         ).await()
+    }
+
+    /**
+     * Passes the turn because time ran out. It only applies if it is STILL [expectedTurn]'s
+     * turn and the timer hasn't been restarted since, so it is safe for both phones to try.
+     */
+    suspend fun skipTurn(code: String, expectedTurn: Role, expectedStartedAt: Long) {
+        val newStart = serverNow()
+        suspendCancellableCoroutine<Unit> { cont ->
+            roomRef(code).runTransaction(object : Transaction.Handler {
+                override fun doTransaction(currentData: MutableData): Transaction.Result {
+                    val status = currentData.child("status").value as? String
+                    val turn = currentData.child("turn").value as? String
+                    val started = (currentData.child("turnStartedAt").value as? Number)?.toLong()
+                    if (status != Phase.PLAYING.key ||
+                        turn != expectedTurn.key ||
+                        started != expectedStartedAt
+                    ) {
+                        return Transaction.abort()
+                    }
+                    currentData.child("turn").value = expectedTurn.other.key
+                    currentData.child("turnStartedAt").value = newStart
+                    return Transaction.success(currentData)
+                }
+
+                override fun onComplete(
+                    error: DatabaseError?,
+                    committed: Boolean,
+                    currentData: DataSnapshot?,
+                ) {
+                    if (!cont.isActive) return
+                    if (error != null) cont.resumeWithException(error.toException())
+                    else cont.resume(Unit)
+                }
+            })
+        }
     }
 
     // ---------------------------------------------------------------- leaving
@@ -257,6 +317,8 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         turn = Role.fromKey(child("turn").value as? String),
         winner = Role.fromKey(child("winner").value as? String),
         starter = Role.fromKey(child("starter").value as? String) ?: Role.HOST,
+        timeLimitSec = (child("timeLimit").value as? Number)?.toInt() ?: 0,
+        turnStartedAt = (child("turnStartedAt").value as? Number)?.toLong() ?: 0L,
         hostLeft = child("left").child("host").value == true,
         guestLeft = child("left").child("guest").value == true,
         guesses = guesses,
