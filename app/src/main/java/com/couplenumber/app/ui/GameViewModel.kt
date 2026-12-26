@@ -30,6 +30,12 @@ data class UiState(
     val nameInput: String = "",
     val avatarInput: Int = 0,
     val timeLimitInput: Int = 30,
+
+    // Chat / reactions
+    val chatOpen: Boolean = false,
+    val emojiBarOpen: Boolean = false,
+    val unread: Int = 0,
+    val reaction: Reaction? = null,
     val codeInput: String = "",
     val digitCount: Int = 4,
     val fromInvite: Boolean = false,
@@ -59,6 +65,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var observeJob: Job? = null
     private var startingGame = false
     private var timerJob: Job? = null
+    private var chatInitialized = false
+    private var seenChatId: String? = null
     private var timerKey: Triple<String, Role?, Long>? = null
 
     init {
@@ -88,6 +96,59 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Server-clock estimate (ms), used by the on-screen countdown. */
     fun serverNow(): Long = repo.serverNow()
+
+    // ------------------------------------------------------------ chat
+
+    fun openChat() = _state.update { it.copy(chatOpen = true, emojiBarOpen = false, unread = 0) }
+
+    fun closeChat() = _state.update { it.copy(chatOpen = false) }
+
+    fun toggleEmojiBar() = _state.update { it.copy(emojiBarOpen = !it.emojiBarOpen, chatOpen = false) }
+
+    fun sendText(text: String) = sendChat(text.trim().take(200), isEmoji = false)
+
+    fun sendEmoji(emoji: String) {
+        _state.update { it.copy(emojiBarOpen = false) }
+        sendChat(emoji, isEmoji = true)
+    }
+
+    private fun sendChat(text: String, isEmoji: Boolean) {
+        if (text.isEmpty()) return
+        val role = _state.value.session?.role ?: return
+        val code = _state.value.session?.code ?: return
+        viewModelScope.launch {
+            try {
+                withTimeout(10_000) { repo.sendChat(code, role, text, isEmoji) }
+            } catch (e: CancellationException) {
+                // timed out: the message stays queued and is sent when we're back online
+            } catch (e: Exception) {
+                post(e.message ?: "Could not send the message.")
+            }
+        }
+    }
+
+    /** Looks for chat lines we haven't seen yet: counts unread text and triggers emoji animations. */
+    private fun handleChat(room: Room, session: Session) {
+        val msgs = room.chat
+        if (!chatInitialized) {
+            chatInitialized = true
+            seenChatId = msgs.lastOrNull()?.id
+            return
+        }
+        val lastSeen = seenChatId?.let { id -> msgs.indexOfLast { it.id == id } } ?: -1
+        val fresh = msgs.drop(lastSeen + 1)
+        if (fresh.isEmpty()) return
+        seenChatId = msgs.last().id
+
+        val newText = fresh.count { it.by != session.role && !it.isEmoji }
+        val emoji = fresh.lastOrNull { it.isEmoji }
+        _state.update {
+            it.copy(
+                unread = if (it.chatOpen) 0 else it.unread + newText,
+                reaction = emoji?.let { e -> Reaction(e.text, (it.reaction?.tick ?: 0) + 1) } ?: it.reaction,
+            )
+        }
+    }
 
     fun onAvatarChange(index: Int) {
         store.avatar = index
@@ -223,7 +284,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun startObserving(session: Session) {
         observeJob?.cancel()
-        _state.update { it.copy(session = session, room = null, input = "") }
+        chatInitialized = false
+        seenChatId = null
+        _state.update {
+            it.copy(
+                session = session, room = null, input = "",
+                chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
+            )
+        }
 
         observeJob = viewModelScope.launch {
             try {
@@ -234,6 +302,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         val previous = _state.value.room
                         _state.update { it.copy(room = room) }
                         announceSkippedTurn(previous, room, session)
+                        handleChat(room, session)
                         maybeStartGame(room, session)
                         scheduleTurnTimeout(room, session)
                     }
@@ -318,7 +387,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         timerKey = null
         store.clearSession()
         _state.update {
-            it.copy(session = null, room = null, input = "", codeInput = "", fromInvite = false, message = message ?: it.message)
+            it.copy(
+                session = null, room = null, input = "", codeInput = "", fromInvite = false,
+                chatOpen = false, emojiBarOpen = false, unread = 0, reaction = null,
+                message = message ?: it.message,
+            )
         }
     }
 

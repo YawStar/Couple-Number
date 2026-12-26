@@ -87,7 +87,6 @@ fun ChatPanel(
     var text by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val partner = room.nameOf(me.other)
-    val s = LocalStrings.current
 
     LaunchedEffect(room.chat.size) {
         if (room.chat.isNotEmpty()) listState.animateScrollToItem(room.chat.lastIndex)
@@ -113,17 +112,17 @@ fun ChatPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    s.chatWith(partner),
+                    "Chat with $partner",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                TextButton(onClick = onClose) { Text(s.close) }
+                TextButton(onClick = onClose) { Text("Close") }
             }
 
             if (room.chat.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
-                        s.sayHi,
+                        "Say hi! 💕",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -180,7 +179,7 @@ fun ChatPanel(
                     onValueChange = { text = it.take(200) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    placeholder = { Text(s.messageHint) },
+                    placeholder = { Text("Message") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { send() }),
                 )
@@ -188,7 +187,7 @@ fun ChatPanel(
                     onClick = ::send,
                     enabled = text.isNotBlank(),
                     colors = brandButtonColors(),
-                ) { Text(s.send) }
+                ) { Text("Send") }
             }
         }
     }

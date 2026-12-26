@@ -1,5 +1,6 @@
 package com.couplenumber.app.data
 
+import com.couplenumber.app.model.ChatMessage
 import com.couplenumber.app.model.GameRules
 import com.couplenumber.app.model.Guess
 import com.couplenumber.app.model.Phase
@@ -42,6 +43,7 @@ class GameError(message: String) : Exception(message)
  *   wins/host, wins/guest: games won in this room (kept across rematches)
  *   left/host, left/guest: true
  *   guesses/{pushId}: { by, guess, correct }
+ *   chat/{pushId}: { by, text, emoji }
  */
 class GameRepository {
     private val db = FirebaseDatabase.getInstance()
@@ -278,6 +280,18 @@ class GameRepository {
         }
     }
 
+    // ------------------------------------------------------------------- chat
+
+    suspend fun sendChat(code: String, role: Role, text: String, isEmoji: Boolean) {
+        roomRef(code).child("chat").push().setValue(
+            mapOf(
+                "by" to role.key,
+                "text" to text,
+                "emoji" to isEmoji,
+            )
+        ).await()
+    }
+
     // ---------------------------------------------------------------- leaving
 
     suspend fun markLeft(code: String, role: Role) {
@@ -306,6 +320,17 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         )
     }
 
+    val chat = child("chat").children.mapNotNull { m ->
+        val by = Role.fromKey(m.child("by").value as? String) ?: return@mapNotNull null
+        val id = m.key ?: return@mapNotNull null
+        ChatMessage(
+            id = id,
+            by = by,
+            text = m.child("text").value as? String ?: "",
+            isEmoji = m.child("emoji").value == true,
+        )
+    }.takeLast(100)
+
     return Room(
         code = code,
         digits = digits,
@@ -326,5 +351,6 @@ private fun DataSnapshot.toRoom(code: String): Room? {
         hostLeft = child("left").child("host").value == true,
         guestLeft = child("left").child("guest").value == true,
         guesses = guesses,
+        chat = chat,
     )
 }

@@ -33,6 +33,14 @@ data class Guess(
     val correct: Int,
 )
 
+/** One chat line. [isEmoji] = a quick reaction (shown big and floated on screen). */
+data class ChatMessage(
+    val id: String,
+    val by: Role,
+    val text: String,
+    val isEmoji: Boolean,
+)
+
 data class Room(
     val code: String,
     val digits: Int,
@@ -56,6 +64,7 @@ data class Room(
     val hostLeft: Boolean,
     val guestLeft: Boolean,
     val guesses: List<Guess>,
+    val chat: List<ChatMessage>,
 ) {
     fun nameOf(role: Role): String =
         if (role == Role.HOST) hostName else (guestName ?: "Partner")

@@ -1,6 +1,10 @@
 package com.couplenumber.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -102,8 +106,35 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
                 style = MaterialTheme.typography.labelLarge,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            if (room.phase != Phase.WAITING) {
+                val compact = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                TextButton(onClick = vm::toggleEmojiBar, contentPadding = compact) { Text("😊", fontSize = 20.sp) }
+                TextButton(
+                    onClick = { if (state.chatOpen) vm.closeChat() else vm.openChat() },
+                    contentPadding = compact,
+                ) {
+                    Text(
+                        "💬" + if (state.unread > 0) " ${state.unread}" else "",
+                        fontSize = 20.sp,
+                        fontWeight = if (state.unread > 0) FontWeight.Bold else FontWeight.Normal,
+                        color = if (state.unread > 0) Color(0xFFD6336C) else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
             TextButton(onClick = { confirmLeave = true }) { Text("Leave") }
+        }
+
+        if (state.emojiBarOpen && !state.chatOpen) {
+            EmojiRow(
+                onPick = vm::sendEmoji,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            )
         }
 
         Box(Modifier.weight(1f)) {
@@ -112,6 +143,23 @@ private fun RoomContent(state: UiState, room: Room, role: Role, vm: GameViewMode
                 Phase.SETUP -> SetupScreen(state, room, role, vm)
                 Phase.PLAYING -> GameScreen(state, room, role, vm)
                 Phase.FINISHED -> FinishedScreen(room, role, vm, state.busy)
+            }
+
+            FloatingReaction(
+                reaction = state.reaction,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 180.dp),
+            )
+
+            if (state.chatOpen && room.phase != Phase.WAITING) {
+                ChatPanel(
+                    room = room,
+                    me = role,
+                    onSendText = vm::sendText,
+                    onSendEmoji = vm::sendEmoji,
+                    onClose = vm::closeChat,
+                )
             }
         }
     }
