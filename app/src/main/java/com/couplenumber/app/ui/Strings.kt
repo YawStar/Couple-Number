@@ -337,7 +337,7 @@ object EnglishStrings : Strings {
     override val firebaseTitle = "Firebase is not set up yet"
     override val firebaseBody =
         "Online play needs your own free Firebase project.\n\n" +
-            "1. Create a Firebase project and add an Android app with the package name com.couplenumber.app.\n" +
+            "1. Create a Firebase project and add an Android app with the package name com.yawstar.couplenumber.\n" +
             "2. Download google-services.json and put it in the project's app/ folder.\n" +
             "3. Create a Realtime Database and paste the rules from database.rules.json.\n" +
             "4. Rebuild and run the app again.\n\n" +
@@ -504,7 +504,7 @@ object BurmeseStrings : Strings {
     override val firebaseTitle = "Firebase မသတ်မှတ်ရသေးပါဘူး"
     override val firebaseBody =
         "အွန်လိုင်းကစားဖို့ ကိုယ်ပိုင် Firebase project (အခမဲ့) လိုပါတယ်။\n\n" +
-            "1. Firebase project ဖန်တီးပြီး package name com.couplenumber.app နဲ့ Android app ထည့်ပါ။\n" +
+            "1. Firebase project ဖန်တီးပြီး package name com.yawstar.couplenumber နဲ့ Android app ထည့်ပါ။\n" +
             "2. google-services.json ကို download လုပ်ပြီး project ရဲ့ app/ folder ထဲ ထည့်ပါ။\n" +
             "3. Realtime Database ဖန်တီးပြီး database.rules.json ထဲက rules ကို paste လုပ်ပါ။\n" +
             "4. App ကို ပြန် build လုပ်ပြီး run ပါ။\n\n" +
